@@ -9,16 +9,11 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // ========================================
-// Configure Services
+// 1. Configure Services
 // ========================================
-
-// Configure Google Sheets settings
 builder.Services.Configure<GoogleSheetsConfig>(
     builder.Configuration.GetSection("GoogleSheets"));
 
-// ========================================
-// Register Services
-// ========================================
 builder.Services.AddSingleton<IGoogleSheetsService, GoogleSheetsService>();
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
@@ -31,16 +26,13 @@ builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<ISmsService, SmsService>();
 
-// ========================================
-// Add Controllers
-// ========================================
 builder.Services.AddControllers();
 
 // ========================================
-// Configure JWT Authentication
+// 2. JWT Authentication
 // ========================================
 var jwtSecret = builder.Configuration["Jwt:Secret"]
-    ?? throw new Exception("JWT Secret not configured");
+    ?? throw new InvalidOperationException("JWT Secret is not configured.");
 
 var key = Encoding.ASCII.GetBytes(jwtSecret);
 
@@ -51,7 +43,8 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    // ✅ آمن في الـ Production، مسموح في الـ Development
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -69,7 +62,7 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // ========================================
-// Configure Swagger
+// 3. Swagger (Dev Only)
 // ========================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -81,11 +74,9 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Event Management Platform API with JWT Authentication"
     });
 
-    // Add JWT Authentication to Swagger
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
     {
-        Description = "JWT Authorization header using the Bearer scheme. " +
-                      "Enter 'Bearer' [space] and then your token",
+        Description = "JWT Authorization header. Enter 'Bearer [space] your_token'",
         Name = "Authorization",
         In = Microsoft.OpenApi.Models.ParameterLocation.Header,
         Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
@@ -100,7 +91,7 @@ builder.Services.AddSwaggerGen(options =>
                 Reference = new Microsoft.OpenApi.Models.OpenApiReference
                 {
                     Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id   = "Bearer"
+                    Id = "Bearer"
                 }
             },
             Array.Empty<string>()
@@ -109,46 +100,43 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // ========================================
-// Configure CORS
+// 4. CORS (Environment-Aware)
 // ========================================
 builder.Services.AddCors(options =>
 {
-    options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+    if (builder.Environment.IsDevelopment())
+    {
+        options.AddPolicy("AllowFrontend", policy =>
+            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+    }
+    else
+    {
+        options.AddPolicy("AllowFrontend", policy =>
+            policy.WithOrigins(
+                    "https://jahez-eg.vercel.app",
+                    "http://localhost:3000"
+                )
+                .AllowAnyHeader()
+                .AllowAnyMethod());
+    }
 });
 
 // ========================================
-// Build Application
+// 5. Build & Middleware Pipeline
 // ========================================
 var app = builder.Build();
 
-// ========================================
-// Configure Middleware Pipeline
-// ========================================
-
-// ✅ Swagger — Development only (once)
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// ✅ Global Exception Handler — before everything
 app.UseGlobalExceptionHandler();
-
-// ✅ HTTPS Redirect (once)
 app.UseHttpsRedirection();
-
-// ✅ CORS (once, before Auth)
-app.UseCors();
-
-// ✅ Authentication & Authorization
+app.UseCors("AllowFrontend"); 
 app.UseAuthentication();
 app.UseAuthorization();
-
-// ✅ Map Controllers
 app.MapControllers();
 
 app.Run();
