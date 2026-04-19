@@ -1,0 +1,161 @@
+<!-- PAGE HEADER -->
+<section class="page-header">
+  <div class="container">
+    <div class="section-tag">
+      <app-icon name="mic" [size]="16"></app-icon>
+      Our Speakers
+    </div>
+    <h1 class="page-title">Meet the Experts</h1>
+    <p class="page-subtitle">
+      Industry leaders and innovators sharing their
+      knowledge with the Jahez community.
+    </p>
+
+    <div class="search-wrapper">
+      <app-icon name="search" [size]="18" class="search-icon"></app-icon>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Search speakers by name or title..."
+        [value]="searchQuery()"
+        (input)="setSearch($any($event.target).value)"
+      />
+    </div>
+  </div>
+</section>
+
+<!-- SPEAKERS GRID -->
+<section class="speakers-section">
+  <div class="container">
+
+    @if (loading()) {
+      <div class="speakers-grid">
+        @for (s of skeletons; track $index) {
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-img"></div>
+            <div class="skeleton-body">
+              <div class="skeleton skeleton-name"></div>
+              <div class="skeleton skeleton-title"></div>
+              <div class="skeleton skeleton-bio"></div>
+            </div>
+          </div>
+        }
+      </div>
+
+    } @else if (filteredSpeakers().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">
+          <app-icon name="search" [size]="48"></app-icon>
+        </div>
+        <h3>No speakers found</h3>
+        <p>Try a different search term.</p>
+        <button class="btn btn-outline" (click)="setSearch('')">
+          <app-icon name="x" [size]="16"></app-icon>
+          Clear Search
+        </button>
+      </div>
+
+    } @else {
+      <p class="results-count">
+        Showing <strong>{{ filteredSpeakers().length }}</strong>
+        speaker{{ filteredSpeakers().length !== 1 ? 's' : '' }}
+      </p>
+
+      <div class="speakers-grid">
+        @for (speaker of filteredSpeakers(); track speaker.id) {
+          <div class="speaker-card">
+
+            <a [routerLink]="['/speakers', speaker.id]" class="card-main">
+              <div class="speaker-photo">
+                <img
+                  [src]="speaker.imageUrl || 'assets/images/speaker-placeholder.jpg'"
+                  [alt]="speaker.name"
+                  loading="lazy"
+                />
+                @if (speaker.isFeatured) {
+                  <div class="featured-badge">
+                    <app-icon name="award" [size]="12"></app-icon>
+                    Featured
+                  </div>
+                }
+              </div>
+              <div class="speaker-body">
+                <h3 class="speaker-name">{{ speaker.name }}</h3>
+                <p class="speaker-title">{{ speaker.title }}</p>
+                @if (speaker.bio) {
+                  <p class="speaker-bio">
+                    {{ speaker.bio.substring(0, 100) }}{{ speaker.bio.length > 100 ? '...' : '' }}
+                  </p>
+                }
+              </div>
+            </a>
+
+            <div class="speaker-footer">
+              <div class="speaker-socials">
+                @if (speaker.linkedInUrl) {
+                  <a
+                    [href]="speaker.linkedInUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-chip linkedin"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <app-icon name="linkedin" [size]="13"></app-icon>
+                    LinkedIn
+                  </a>
+                }
+                @if (speaker.behanceUrl) {
+                  <a
+                    [href]="speaker.behanceUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-chip behance"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <app-icon name="behance" [size]="13"></app-icon>
+                    Behance
+                  </a>
+                }
+                @if (speaker.gitHubUrl) {
+                  <a
+                    [href]="speaker.gitHubUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-chip github"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <app-icon name="github" [size]="13"></app-icon>
+                    GitHub
+                  </a>
+                }
+                @if (speaker.websiteUrl) {
+                  <a
+                    [href]="speaker.websiteUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-chip website"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <app-icon name="globe" [size]="13"></app-icon>
+                    Website
+                  </a>
+                }
+              </div>
+
+              <a
+                [routerLink]="['/speakers', speaker.id]"
+                class="view-profile"
+                (click)="$event.stopPropagation()"
+              >
+                View Profile
+                <app-icon name="arrow-right" [size]="14"></app-icon>
+              </a>
+            </div>
+
+          </div>
+        }
+      </div>
+    }
+
+  </div>
+</section>

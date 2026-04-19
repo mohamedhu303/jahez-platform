@@ -1,0 +1,508 @@
+<!-- ===== LOADING ===== -->
+@if (loading()) {
+<div class="loading-screen">
+  <app-loading-spinner size="lg" message="Loading event details..." />
+</div>
+}
+
+<!-- ===== ERROR ===== -->
+@else if (error()) {
+<div class="error-screen">
+  <div class="error-icon-wrap">
+    <app-icon name="alert-circle" [size]="48"></app-icon>
+  </div>
+  <h2>Event not found</h2>
+  <p>This event doesn't exist or has been removed.</p>
+  <a routerLink="/events" class="btn btn-primary">
+    <app-icon name="arrow-left" [size]="18"></app-icon>
+    Browse Events
+  </a>
+</div>
+}
+
+<!-- ===== EVENT CONTENT ===== -->
+@else if (event(); as ev) {
+
+<!-- HERO BANNER -->
+<div class="event-hero">
+  <div class="hero-banner">
+    <img [src]="ev.bannerImageUrl || 'assets/images/event-placeholder.jpg'" [alt]="ev.title" class="hero-img" />
+    <div class="hero-overlay"></div>
+  </div>
+
+  <div class="container hero-body">
+    <nav class="breadcrumb">
+      <a routerLink="/">Home</a>
+      <span class="crumb-sep">
+        <app-icon name="chevron-right" [size]="14"></app-icon>
+      </span>
+      <a routerLink="/events">Events</a>
+      <span class="crumb-sep">
+        <app-icon name="chevron-right" [size]="14"></app-icon>
+      </span>
+      <span class="crumb-current">{{ ev.title }}</span>
+    </nav>
+
+    <div class="event-tags">
+      <span class="badge" [class]="isOnline ? 'badge-info' : 'badge-primary'">
+        <app-icon [name]="isOnline ? 'monitor' : 'map-pin'" [size]="13"></app-icon>
+        {{ isOnline ? 'Online' : 'Offline' }}
+      </span>
+      <span class="badge" [class]="isFree ? 'badge-success' : 'badge-warning'">
+        {{ formatPrice(ev.price) }}
+      </span>
+      <span class="badge" [class]="getStatusBadge(ev).cls">
+        {{ getStatusBadge(ev).label }}
+      </span>
+    </div>
+
+    <h1 class="event-title">{{ ev.title }}</h1>
+
+    <div class="event-meta-row">
+
+      <div class="meta-chip" [class.multi-day-meta]="isEventMultiDay">
+        <app-icon name="calendar" [size]="14"></app-icon>
+        {{ formatEventDateRange(ev.date, ev.endDate, ev.durationDays) }}
+        @if (isEventMultiDay) {
+        <span style="opacity: 0.7; margin-left: 4px;">
+          ({{ getEventDurationDays(ev) }} {{ getEventDurationDays(ev) === 1 ? 'Day' : 'Days' }})
+        </span>
+        }
+      </div>
+
+      <!-- Time chip -->
+      <div class="meta-chip">
+        <app-icon name="clock" [size]="14"></app-icon>
+        {{ formatTime(ev.time) }}
+      </div>
+
+      <!-- Location chip -->
+      @if (!isOnline && ev.location) {
+      <div class="meta-chip">
+        <app-icon name="map-pin" [size]="14"></app-icon>
+        {{ ev.location }}
+      </div>
+      }
+
+    </div>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="event-body">
+  <div class="container">
+    <div class="event-layout">
+
+      <!-- LEFT COLUMN -->
+      <div class="event-main">
+
+        <!-- About -->
+        <div class="content-card">
+          <h2 class="card-section-title">About this Event</h2>
+          <div class="event-description">{{ ev.description }}</div>
+        </div>
+
+        <!-- Meeting Link -->
+        @if (isOnline && ev.showMeeting && ev.meetingLink) {
+        <div class="content-card meeting-card">
+          <h2 class="card-section-title">
+            <app-icon name="video" [size]="20"></app-icon>
+            Meeting Link
+          </h2>
+          <p class="meeting-note">
+            This is your online event link. Please join on time.
+          </p>
+          <a [href]="ev.meetingLink" target="_blank" rel="noopener noreferrer"
+            class="btn btn-primary btn-lg meeting-btn">
+            <app-icon name="external-link" [size]="20"></app-icon>
+            Join Meeting
+          </a>
+        </div>
+        }
+
+        <!-- AGENDA -->
+        @if (agenda().length > 0) {
+        <div class="content-card agenda-card">
+
+          <!-- Header -->
+          <div class="agenda-header-row">
+            <h2 class="card-section-title">
+              <app-icon name="calendar" [size]="20"></app-icon>
+              Agenda
+            </h2>
+            <div class="agenda-header-right">
+              @if (hasLiveSessions) {
+              <span class="live-indicator">
+                <span class="live-dot-sm"></span>
+                Live Now
+              </span>
+              }
+              @if (isMultiDay) {
+              <span class="multi-day-badge">
+                {{ agendaDays.length }}-Day Event
+              </span>
+              }
+            </div>
+          </div>
+
+          <!-- Day Tabs -->
+          @if (isMultiDay) {
+          <div class="agenda-tabs">
+            <button class="agenda-tab" [class.active]="activeDay() === -1" (click)="activeDay.set(-1)">
+              <app-icon name="calendar" [size]="15"></app-icon>
+              <span class="tab-label">All Days</span>
+              <span class="tab-count">{{ agenda().length }}</span>
+            </button>
+
+            @for (day of agendaDays; track day) {
+            <button class="agenda-tab" [class.active]="activeDay() === day" (click)="activeDay.set(day)">
+              <div class="tab-day-info">
+                <span class="tab-day-number">Day {{ day }}</span>
+                <span class="tab-day-date">{{ getDayDate(day) }}</span>
+              </div>
+              <span class="tab-count">{{ getItemCountForDay(day) }}</span>
+            </button>
+            }
+          </div>
+          }
+
+          <!-- ALL DAYS VIEW -->
+          @if (activeDay() === -1 && isMultiDay) {
+          @for (group of groupedDisplayedAgenda; track group.day) {
+          <div class="day-divider">
+            <div class="day-divider-line"></div>
+            <div class="day-divider-content">
+              <span class="day-divider-badge">Day {{ group.day }}</span>
+              <span class="day-divider-date">{{ group.date }}</span>
+            </div>
+            <div class="day-divider-line"></div>
+          </div>
+
+          <div class="agenda-timeline">
+            @for (item of group.items; track item.id; let last = $last) {
+            <ng-container *ngTemplateOutlet="agendaItemTpl; context: { $implicit: item, last: last }"></ng-container>
+            }
+          </div>
+          }
+          }
+
+          <!-- SINGLE DAY VIEW -->
+          @if (activeDay() !== -1 || !isMultiDay) {
+          @if (isMultiDay && activeDay() !== -1) {
+          <div class="selected-day-header">
+            <div class="selected-day-icon">
+              <app-icon name="calendar" [size]="18"></app-icon>
+            </div>
+            <div class="selected-day-text">
+              <h3 class="selected-day-title">Day {{ activeDay() }}</h3>
+              <p class="selected-day-date">{{ getDayFullDate(activeDay()) }}</p>
+            </div>
+            <span class="selected-day-count">
+              {{ getItemCountForDay(activeDay()) }} session(s)
+            </span>
+          </div>
+          }
+
+          <div class="agenda-timeline">
+            @for (item of displayedAgenda; track item.id; let last = $last) {
+            <ng-container *ngTemplateOutlet="agendaItemTpl; context: { $implicit: item, last: last }"></ng-container>
+            }
+          </div>
+          }
+
+          <!-- Empty -->
+          @if (displayedAgenda.length === 0) {
+          <div class="agenda-empty">
+            <div class="agenda-empty-icon">
+              <app-icon name="calendar" [size]="36"></app-icon>
+            </div>
+            <p>
+              No sessions scheduled
+              @if (activeDay() !== -1) { for Day {{ activeDay() }} }
+            </p>
+          </div>
+          }
+
+        </div>
+        }
+
+        <!-- AGENDA ITEM TEMPLATE -->
+        <ng-template #agendaItemTpl let-item let-last="last">
+          <div class="agenda-item" [class.is-past]="item.isPast" [class.is-now]="item.isNow"
+            [class.is-future]="!item.isPast && !item.isNow">
+            <!-- Time -->
+            <div class="timeline-left">
+              <div class="timeline-time">{{ formatTime(item.startTime) }}</div>
+              @if (item.endTime) {
+              <div class="timeline-end-time">{{ formatTime(item.endTime) }}</div>
+              }
+              @if (!last) {
+              <div class="timeline-connector"></div>
+              }
+            </div>
+
+            <!-- Dot -->
+            <div class="timeline-dot-wrap">
+              <div class="timeline-dot" [class.dot-past]="item.isPast" [class.dot-now]="item.isNow"
+                [class.dot-future]="!item.isPast && !item.isNow"></div>
+            </div>
+
+            <!-- Content -->
+            <div class="timeline-content">
+
+              <!-- Badges -->
+              <div class="timeline-badges">
+                @if (item.isNow) {
+                <span class="live-badge">
+                  <span class="live-dot"></span>
+                  LIVE NOW
+                </span>
+                }
+                @if (item.isPast) {
+                <span class="past-badge">
+                  <app-icon name="check" [size]="11"></app-icon>
+                  Completed
+                </span>
+                }
+                @if (item.type !== undefined) {
+                <span class="type-badge {{ getAgendaTypeBadge(item.type) }}">
+                  {{ getAgendaTypeLabel(item.type) }}
+                </span>
+                }
+                @if (item.room) {
+                <span class="meta-tag">
+                  <app-icon name="map-pin" [size]="12"></app-icon>
+                  {{ item.room }}
+                </span>
+                }
+              </div>
+
+              <h4 class="timeline-title">{{ item.title }}</h4>
+
+              @if (item.description) {
+              <p class="timeline-desc">{{ item.description }}</p>
+              }
+
+              <!-- Speakers -->
+              @if (item.speakers?.length > 0) {
+              <div class="timeline-speakers">
+                @for (sp of item.speakers; track sp.id) {
+                <button class="speaker-pill" (click)="showSpeakerPopup(sp)">
+                  <div class="pill-avatar">
+                    @if (getSpeakerImage(sp)) {
+                    <img [src]="getSpeakerImage(sp)" [alt]="sp.name" />
+                    } @else {
+                    {{ sp.name?.charAt(0) }}
+                    }
+                  </div>
+                  <div class="pill-info">
+                    <span class="pill-name">{{ sp.name }}</span>
+                    <span class="pill-title">{{ sp.title }}</span>
+                  </div>
+                  <app-icon name="chevron-right" [size]="14" class="pill-arrow"></app-icon>
+                </button>
+                }
+              </div>
+              }
+
+              <!-- Meta -->
+                <!-- @if (item.track) {
+                <span class="meta-tag track-tag">
+                  <app-icon name="tag" [size]="12"></app-icon>
+                  {{ item.track }}
+                </span>
+                }
+                @if (item.durationMinutes) {
+                <span class="meta-tag">
+                  <app-icon name="clock" [size]="12"></app-icon>
+                  {{ item.durationMinutes }} min
+                </span>
+                }
+                @if (item.startTime && item.endTime) {
+                <span class="meta-tag">
+                  <app-icon name="clock" [size]="12"></app-icon>
+                  {{ formatTimeRange(item.startTime, item.endTime) }}
+                </span>
+                } -->
+            </div>
+          </div>
+        </ng-template>
+
+        <!-- SPEAKERS SECTION -->
+        @if (speakers().length > 0) {
+        <div class="content-card">
+          <h2 class="card-section-title">
+            <app-icon name="mic" [size]="20"></app-icon>
+            Speakers
+          </h2>
+          <div class="speakers-grid">
+            @for (speaker of speakers(); track speaker.id) {
+            <a [routerLink]="['/speakers', speaker.id]" class="speaker-card">
+              <img [src]="getSpeakerImage(speaker) || 'assets/images/speaker-placeholder.jpg'" [alt]="speaker.name"
+                class="speaker-img" />
+              <div class="speaker-info">
+                <h4>{{ speaker.name }}</h4>
+                <p>{{ speaker.title }}</p>
+              </div>
+            </a>
+            }
+          </div>
+        </div>
+        }
+
+      </div>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="event-sidebar">
+        <div class="register-card sticky">
+
+          <div class="register-price">
+            <span class="price-amount">{{ formatPrice(ev.price) }}</span>
+            @if (ev.price > 0) {
+            <span class="price-label">per person</span>
+            }
+          </div>
+
+          @if (canRegister) {
+          <button class="btn btn-primary btn-lg reg-btn" (click)="goRegister()">
+            <app-icon name="user-plus" [size]="18"></app-icon>
+            Register Now
+          </button>
+          } @else if (!ev.registrationOpen) {
+          <button class="btn btn-outline btn-lg reg-btn" disabled>
+            <app-icon name="lock" [size]="18"></app-icon>
+            Registration Closed
+          </button>
+          }
+
+          @if (ev.registrationDeadline && ev.registrationOpen) {
+          <p class="deadline-note">
+            <app-icon name="clock" [size]="14"></app-icon>
+            Registration closes
+            {{ ev.registrationDeadline | date:'MMM d, y' }}
+          </p>
+          }
+
+          <div class="divider"></div>
+
+          <div class="quick-info">
+            <div class="info-row">
+              <span class="info-label">{{ isEventMultiDay ? 'Dates' : 'Date' }}</span>
+              <span class="info-value">
+                {{ formatEventDateRange(ev.date, ev.endDate, ev.durationDays) }}
+              </span>
+            </div>
+
+            @if (isEventMultiDay) {
+            <div class="info-row">
+              <span class="info-label">Duration</span>
+              <span class="info-value">
+                {{ getEventDurationDays(ev) }} {{ getEventDurationDays(ev) === 1 ? 'Day' : 'Days' }}
+              </span>
+            </div>
+            }
+
+            <div class="info-row">
+              <span class="info-label">Time</span>
+              <span class="info-value">{{ formatTime(ev.time) }}</span>
+            </div>
+
+            <div class="info-row">
+              <span class="info-label">Type</span>
+              <span class="info-value">{{ ev.type }}</span>
+            </div>
+
+            @if (!isOnline && ev.location) {
+            <div class="info-row">
+              <span class="info-label">Location</span>
+              <span class="info-value">{{ ev.location }}</span>
+            </div>
+            }
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Share -->
+          <div class="share-section">
+            <p class="share-title">Share this event</p>
+            <div class="share-buttons">
+              <button class="share-btn facebook" (click)="shareOn('facebook')" aria-label="Share on Facebook"
+                title="Facebook">
+                <app-icon name="facebook" [size]="18"></app-icon>
+              </button>
+              <button class="share-btn linkedin" (click)="shareOn('linkedin')" aria-label="Share on LinkedIn"
+                title="LinkedIn">
+                <app-icon name="linkedin" [size]="18"></app-icon>
+              </button>
+              <button class="share-btn whatsapp" (click)="shareOn('whatsapp')" aria-label="Share on WhatsApp"
+                title="WhatsApp">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+                  <path
+                    d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+                </svg>
+              </button>
+              <button class="share-btn copy" (click)="copyLink()" aria-label="Copy link" title="Copy link">
+                @if (linkCopied()) {
+                <app-icon name="check" [size]="18"></app-icon>
+                } @else {
+                <app-icon name="link" [size]="18"></app-icon>
+                }
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+
+    </div>
+  </div>
+</div>
+}
+
+<!-- SPEAKER POPUP -->
+@if (speakerPopup()) {
+<div class="speaker-overlay" (click)="closeSpeakerPopup()">
+  <div class="speaker-popup" (click)="$event.stopPropagation()">
+
+    <div class="popup-handle"></div>
+    <button class="popup-close" (click)="closeSpeakerPopup()">
+      <app-icon name="x" [size]="16"></app-icon>
+    </button>
+
+    <div class="popup-body">
+      <div class="popup-avatar">
+        @if (getSpeakerImage(speakerPopup())) {
+        <img [src]="getSpeakerImage(speakerPopup())" [alt]="speakerPopup()?.name" />
+        } @else {
+        <div class="popup-avatar-letter">
+          {{ speakerPopup()?.name?.charAt(0) }}
+        </div>
+        }
+      </div>
+
+      <h3 class="popup-name">{{ speakerPopup()?.name }}</h3>
+      <p class="popup-title-text">{{ speakerPopup()?.title }}</p>
+
+      @if (speakerPopup()?.bio) {
+      <p class="popup-bio">{{ speakerPopup().bio }}</p>
+      }
+
+      @if (speakerPopup()?.linkedInUrl) {
+      <div class="popup-socials">
+        <a [href]="speakerPopup().linkedInUrl" target="_blank" class="popup-social-link">
+          <app-icon name="linkedin" [size]="14"></app-icon>
+          LinkedIn
+        </a>
+      </div>
+      }
+
+      <a [routerLink]="['/speakers', speakerPopup()?.id]" class="btn btn-primary btn-sm popup-profile-btn"
+        (click)="closeSpeakerPopup()">
+        View Full Profile
+        <app-icon name="arrow-right" [size]="16"></app-icon>
+      </a>
+    </div>
+
+  </div>
+</div>
+}

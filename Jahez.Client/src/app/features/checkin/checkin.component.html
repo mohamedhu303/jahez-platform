@@ -1,0 +1,202 @@
+<div class="checkin-page">
+
+  <!-- Background -->
+  <div class="checkin-bg">
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+  </div>
+
+  <!-- Content -->
+  <div class="checkin-container">
+
+    <!-- Logo -->
+    <div class="checkin-logo">
+      <a routerLink="/" class="logo-link">
+        Jah<span>ez</span>
+      </a>
+      <span class="checkin-tag">Event Check-in</span>
+    </div>
+
+    <!-- ===== LOADING ===== -->
+    @if (loading()) {
+      <div class="checkin-card loading-card">
+        <app-loading-spinner size="lg" message="Loading event..." />
+      </div>
+    }
+
+    <!-- ===== SUCCESS ===== -->
+    @else if (step() === 'success' && checkedInReg(); as reg) {
+      <div class="checkin-card success-card">
+
+        <div class="success-anim">
+          <svg viewBox="0 0 52 52" class="checkmark">
+            <circle cx="26" cy="26" r="25" fill="none" class="checkmark-circle" />
+            <path fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" class="checkmark-check" />
+          </svg>
+        </div>
+
+        <h1 class="success-title">Welcome!</h1>
+        <p class="success-name">
+          {{ reg.firstName }} {{ reg.lastName }}
+        </p>
+        <p class="success-sub">
+          You've been successfully checked in to
+        </p>
+        <p class="success-event">{{ event()?.title }}</p>
+
+        <div class="success-info">
+          <div class="info-chip">
+            <app-icon name="check-circle" [size]="18" class="chip-icon"></app-icon>
+            <span>Check-in confirmed</span>
+          </div>
+          <div class="info-chip">
+            <app-icon name="file-text" [size]="18" class="chip-icon"></app-icon>
+            <span>Certificate will be sent after the event</span>
+          </div>
+        </div>
+
+        <button class="btn btn-outline btn-lg" (click)="resetSearch()">
+          <app-icon name="search" [size]="18"></app-icon>
+          Check in another person
+        </button>
+
+      </div>
+    }
+
+    <!-- ===== ERROR ===== -->
+    @else if (step() === 'error') {
+      <div class="checkin-card error-card">
+        <div class="error-icon-wrap">
+          <app-icon name="alert-circle" [size]="40"></app-icon>
+        </div>
+        <h2>Check-in Failed</h2>
+        <p>Something went wrong. Please try again or contact staff.</p>
+        <button class="btn btn-primary" (click)="resetSearch()">
+          <app-icon name="search" [size]="18"></app-icon>
+          Try Again
+        </button>
+      </div>
+    }
+
+    <!-- ===== NO EVENT ID ===== -->
+    @else if (!eventId && !registrationId) {
+      <div class="checkin-card error-card">
+        <div class="error-icon-wrap">
+          <app-icon name="alert-circle" [size]="40"></app-icon>
+        </div>
+        <h2>Invalid Check-in Link</h2>
+        <p>This QR code doesn't have a valid event ID.</p>
+        <a routerLink="/events" class="btn btn-primary">
+          <app-icon name="calendar" [size]="18"></app-icon>
+          Browse Events
+        </a>
+      </div>
+    }
+
+    <!-- ===== SEARCH STEP ===== -->
+    @else if (event(); as ev) {
+      <div class="checkin-card">
+
+        <!-- Event Info -->
+        <div class="event-banner">
+          <img
+            [src]="ev.bannerImageUrl || 'assets/images/event-placeholder.jpg'"
+            [alt]="ev.title"
+          />
+          <div class="event-overlay">
+            <h2 class="event-title-sm">{{ ev.title }}</h2>
+            <div class="event-meta-sm">
+              <span class="event-meta-item">
+                <app-icon name="calendar" [size]="14"></app-icon>
+                {{ formatEventDateRange(ev.date, ev.endDate, ev.durationDays) }}
+              </span>
+              <span class="event-meta-dot">•</span>
+              <span class="event-meta-item">
+                <app-icon name="clock" [size]="14"></app-icon>
+                {{ formatTime(ev.time) }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="search-section">
+          <h2 class="search-heading">Find your registration</h2>
+          <p class="search-sub">
+            Type your name, email, or phone number to check in.
+          </p>
+
+          <!-- Search Input -->
+          <div class="search-input-wrap">
+            <app-icon name="search" [size]="20" class="s-icon"></app-icon>
+            <input
+              type="text"
+              class="search-big"
+              placeholder="Search your name or email..."
+              [value]="searchQuery()"
+              (input)="setSearch($any($event.target).value)"
+              autofocus
+            />
+          </div>
+
+          <!-- Results -->
+          @if (searchQuery().length >= 2) {
+
+            @if (filteredRegs().length === 0) {
+              <div class="no-results">
+                <div class="no-results-icon">
+                  <app-icon name="search" [size]="28"></app-icon>
+                </div>
+                <p>No registration found for "{{ searchQuery() }}"</p>
+                <p class="no-results-sub">
+                  Make sure you registered for this event.
+                  <a [routerLink]="['/register', eventId]" class="link">Register here</a>
+                </p>
+              </div>
+
+            } @else {
+              <div class="results-list">
+                <p class="results-count">
+                  {{ filteredRegs().length }} result(s) found
+                </p>
+                @for (reg of filteredRegs(); track reg.id) {
+                  <div class="result-card">
+                    <div class="result-info">
+                      <div class="result-avatar">
+                        {{ reg.firstName?.charAt(0) }}{{ reg.lastName?.charAt(0) }}
+                      </div>
+                      <div class="result-details">
+                        <span class="result-name">
+                          {{ reg.firstName }} {{ reg.lastName }}
+                        </span>
+                        <span class="result-email">{{ reg.email }}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      class="checkin-btn"
+                      (click)="checkin(reg)"
+                      [disabled]="checkingIn()"
+                    >
+                      @if (checkingIn()) {
+                        <app-loading-spinner size="sm" />
+                      } @else {
+                        <app-icon name="check" [size]="16"></app-icon>
+                        Check In
+                      }
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+
+          } @else if (searchQuery().length > 0 && searchQuery().length < 2) {
+            <p class="type-more">Type at least 2 characters to search...</p>
+          }
+
+        </div>
+
+      </div>
+    }
+
+  </div>
+</div>

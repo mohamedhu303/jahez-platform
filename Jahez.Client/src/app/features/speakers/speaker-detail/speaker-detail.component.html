@@ -1,0 +1,135 @@
+<!-- Back Button -->
+<div class="back-bar">
+  <div class="container">
+    <a routerLink="/speakers" class="back-btn">
+      <app-icon name="arrow-left" [size]="18"></app-icon>
+      Back to Speakers
+    </a>
+  </div>
+</div>
+
+<!-- Loading -->
+@if (loading()) {
+  <div class="container">
+    <div class="detail-skeleton">
+      <div class="skeleton skeleton-avatar-lg"></div>
+      <div class="skeleton-info">
+        <div class="skeleton skeleton-name-lg"></div>
+        <div class="skeleton skeleton-title-lg"></div>
+        <div class="skeleton skeleton-bio-lg"></div>
+        <div class="skeleton skeleton-bio-lg short"></div>
+      </div>
+    </div>
+  </div>
+
+<!-- Error -->
+} @else if (error()) {
+  <div class="container">
+    <div class="empty-state">
+      <div class="empty-icon">
+        <app-icon name="user-x" [size]="48"></app-icon>
+      </div>
+      <h3>Speaker not found</h3>
+      <p>This speaker doesn't exist or has been removed.</p>
+      <a routerLink="/speakers" class="btn btn-primary">
+        <app-icon name="arrow-left" [size]="18"></app-icon>
+        Back to Speakers
+      </a>
+    </div>
+  </div>
+
+<!-- Content -->
+} @else if (speaker()) {
+
+  <!-- Hero Section -->
+  <section class="speaker-hero">
+    <div class="container">
+      <div class="hero-layout">
+
+        <!-- Photo -->
+        <div class="hero-photo-wrap">
+          <img
+            class="hero-photo"
+            [src]="speaker()!.imageUrl || 'assets/images/speaker-placeholder.jpg'"
+            [alt]="speaker()!.name"
+          />
+          @if (speaker()!.isFeatured) {
+            <div class="featured-badge">
+              <app-icon name="award" [size]="13"></app-icon>
+              Featured Speaker
+            </div>
+          }
+        </div>
+
+        <!-- Info -->
+        <div class="hero-info">
+          <h1 class="hero-name">{{ speaker()!.name }}</h1>
+          <p class="hero-title">{{ speaker()!.title }}</p>
+
+          <!-- Social Links -->
+          <div class="social-links">
+            @if (speaker()!.linkedInUrl) {
+              <a
+                [href]="speaker()!.linkedInUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-btn linkedin"
+              >
+                <app-icon name="linkedin" [size]="18"></app-icon>
+                LinkedIn
+              </a>
+            }
+            @if (speaker()!.behanceUrl) {
+              <a
+                [href]="speaker()!.behanceUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-btn behance"
+              >
+                <app-icon name="behance" [size]="18"></app-icon>
+                Behance
+              </a>
+            }
+            @if (speaker()!.gitHubUrl) {
+              <a
+                [href]="speaker()!.gitHubUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-btn github"
+              >
+                <app-icon name="github" [size]="18"></app-icon>
+                GitHub
+              </a>
+            }
+            @if (speaker()!.websiteUrl) {
+              <a
+                [href]="speaker()!.websiteUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-btn website"
+              >
+                <app-icon name="globe" [size]="18"></app-icon>
+                Website
+              </a>
+            }
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Bio Section -->
+  <section class="speaker-bio-section">
+    <div class="container">
+      <div class="bio-card">
+        <h2 class="bio-title">
+          <app-icon name="user" [size]="20"></app-icon>
+          About
+        </h2>
+        <p class="bio-text">{{ speaker()!.bio }}</p>
+      </div>
+    </div>
+  </section>
+
+}

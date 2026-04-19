@@ -1,0 +1,453 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="clock" [size]="28"></app-icon>
+      Agenda Management
+    </h1>
+    <p class="page-subtitle">Manage event schedules and sessions.</p>
+  </div>
+  <div class="header-actions">
+    @if (selectedEvent()) {
+    <button class="btn btn-primary" (click)="openAddModal()">
+      <app-icon name="plus" [size]="16"></app-icon>
+      Add Agenda Item
+    </button>
+    }
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters-row">
+  <select class="event-select" [value]="selectedEvent()" (change)="onEventChange($any($event.target).value)">
+    <option value="">— Select an event —</option>
+    @for (event of events(); track event.id) {
+    <option [value]="event.id">{{ event.title }}</option>
+    }
+  </select>
+
+  @if (selectedEvent()) {
+  <div class="search-wrap">
+    <app-icon name="search" [size]="18" class="s-icon"></app-icon>
+    <input type="text" class="search-input" placeholder="Search by title, track, room..." [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)" />
+  </div>
+  }
+</div>
+
+<!-- HOW IT WORKS -->
+@if (!selectedEvent()) {
+<div class="info-card">
+  <h3 class="info-card-title">
+    <app-icon name="clock" [size]="20"></app-icon>
+    How Agenda Works
+  </h3>
+  <div class="steps-grid">
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="calendar" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Select an event</strong>
+        <span>Choose the event to manage its agenda</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="plus" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Add sessions</strong>
+        <span>Create sessions with speakers, rooms and tracks</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="mic" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Assign speakers</strong>
+        <span>Link speakers to each session</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="eye" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Publish</strong>
+        <span>Toggle visibility for attendees</span>
+      </div>
+    </div>
+  </div>
+</div>
+}
+
+<!-- TABLE CARD -->
+<div class="table-card">
+
+  @if (!selectedEvent()) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="calendar" [size]="40"></app-icon>
+    </div>
+    <p>Select an event to manage its agenda.</p>
+  </div>
+
+  } @else if (loading()) {
+  <div class="table-loading">
+    <app-loading-spinner size="md" message="Loading agenda..." />
+  </div>
+
+  } @else if (filtered.length === 0) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="clock" [size]="40"></app-icon>
+    </div>
+    <p>No agenda items yet.</p>
+    <p class="empty-sub">Click "Add Agenda Item" to start.</p>
+    <button class="btn btn-primary btn-sm" (click)="openAddModal()">
+      <app-icon name="plus" [size]="14"></app-icon>
+      Add First Item
+    </button>
+  </div>
+
+  } @else {
+
+  @for (day of dayNumbers; track day) {
+  <div class="day-group">
+    <div class="day-header">
+      <div class="day-header-left">
+        <app-icon name="calendar" [size]="18"></app-icon>
+        <h3>Day {{ day }}</h3>
+      </div>
+      <span class="day-count">{{ groupedByDay[day].length }} item(s)</span>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Time</th>
+            <th>Title</th>
+            <th>Speakers</th>
+            <th>Type</th>
+            <th>Room / Track</th>
+            <th>Duration</th>
+            <th>Visible</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of groupedByDay[day]; track item.id; let i = $index) {
+          <tr [class.hidden-row]="!item.isVisible">
+            <td class="num-cell">{{ i + 1 }}</td>
+
+            <!-- Time -->
+            <td class="time-cell">
+              <strong>{{ item.startTime }}</strong>
+              @if (item.endTime) {
+              <span class="time-sep">
+                <app-icon name="arrow-right" [size]="12"></app-icon>
+              </span>
+              <span>{{ item.endTime }}</span>
+              }
+            </td>
+
+            <!-- Title -->
+            <td>
+              <div class="title-cell">
+                <strong>{{ item.title }}</strong>
+                @if (item.description) {
+                <span class="desc-preview">
+                  {{ item.description | slice:0:50 }}
+                  @if (item.description.length > 50) { ... }
+                </span>
+                }
+              </div>
+            </td>
+
+            <!-- Speakers -->
+            <td>
+              <div class="speakers-cell">
+                @if (item.speakers?.length > 0) {
+                @for (sp of item.speakers; track sp.id) {
+                <div class="speaker-chip">
+                  <div class="speaker-chip-avatar">
+                    @if (getSpeakerImage(sp)) {
+                    <img [src]="getSpeakerImage(sp)" [alt]="sp.name" />
+                    } @else {
+                    {{ sp.name?.charAt(0) }}
+                    }
+                  </div>
+                  <div class="speaker-chip-info">
+                    <span class="speaker-chip-name">{{ sp.name }}</span>
+                    <span class="speaker-chip-title">{{ sp.title }}</span>
+                  </div>
+                </div>
+                }
+                } @else {
+                <span class="na-text">—</span>
+                }
+              </div>
+            </td>
+
+            <!-- Type -->
+            <td>
+              <span class="badge {{ getTypeBadge(item.type) }}">
+                {{ getTypeLabel(item.type) }}
+              </span>
+            </td>
+
+            <!-- Room / Track -->
+            <td>
+              <div class="room-track-cell">
+                @if (item.room) {
+                <span class="room-label">
+                  <app-icon name="map-pin" [size]="12"></app-icon>
+                  {{ item.room }}
+                </span>
+                }
+                @if (item.track) {
+                <span class="track-label">
+                  <app-icon name="tag" [size]="12"></app-icon>
+                  {{ item.track }}
+                </span>
+                }
+                @if (!item.room && !item.track) {
+                <span class="na-text">—</span>
+                }
+              </div>
+            </td>
+
+            <td class="duration-cell">{{ item.durationMinutes }} min</td>
+
+            <!-- Visible Toggle -->
+            <td>
+              <button class="toggle-vis-btn" (click)="toggleVisibility(item)" [title]="item.isVisible ? 'Hide' : 'Show'"
+                [class.is-visible]="item.isVisible">
+                @if (item.isVisible) {
+                <app-icon name="eye" [size]="16"></app-icon>
+                } @else {
+                <app-icon name="eye-off" [size]="16"></app-icon>
+                }
+              </button>
+            </td>
+
+            <!-- Actions -->
+            <td>
+              <div class="action-btns">
+                <button class="icon-btn" (click)="openEditModal(item)" title="Edit">
+                  <app-icon name="edit" [size]="16"></app-icon>
+                </button>
+                <button class="icon-btn delete" (click)="deleteItem(item)" title="Delete">
+                  <app-icon name="trash-2" [size]="16"></app-icon>
+                </button>
+              </div>
+            </td>
+
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  }
+  }
+</div>
+
+<!-- ===== MODAL ===== -->
+@if (showModal()) {
+<div class="modal-overlay" (click)="closeModal()">
+  <div class="modal-box" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <h3 class="modal-title">
+        @if (editingItem()) {
+        <app-icon name="edit" [size]="18"></app-icon>
+        Edit Agenda Item
+        } @else {
+        <app-icon name="plus" [size]="18"></app-icon>
+        Add Agenda Item
+        }
+      </h3>
+      <button class="modal-close" (click)="closeModal()">
+        <app-icon name="x" [size]="18"></app-icon>
+      </button>
+    </div>
+
+    <div class="modal-body">
+
+      <!-- Title -->
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input type="text" class="form-input" placeholder="e.g. Opening Keynote" [value]="form().title"
+          (input)="form.set({...form(), title: $any($event.target).value})" />
+      </div>
+
+      <!-- Type + Day -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <select class="form-input form-select" [value]="form().type"
+            (change)="form.set({...form(), type: +$any($event.target).value})">
+            @for (t of agendaTypes; track t.value) {
+            <option [value]="t.value">{{ t.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Day Number</label>
+          <input type="number" class="form-input" min="1" [value]="form().dayNumber"
+            (input)="form.set({...form(), dayNumber: +$any($event.target).value})" />
+        </div>
+      </div>
+
+      <!-- Start + End Time -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Start Time *</label>
+          <input type="time" class="form-input" [value]="form().startTime"
+            (input)="form.set({...form(), startTime: $any($event.target).value})" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">
+            End Time
+            <span class="label-hint">(auto if empty)</span>
+          </label>
+          <input type="time" class="form-input" [value]="form().endTime"
+            (input)="form.set({...form(), endTime: $any($event.target).value})" />
+        </div>
+      </div>
+
+      <!-- Activity Date + Duration -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Activity Date</label>
+          <input type="date" class="form-input" [value]="form().activityDate"
+            (input)="form.set({...form(), activityDate: $any($event.target).value})" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Duration (min)</label>
+          <input type="number" class="form-input" min="5" [value]="form().durationMinutes"
+            (input)="form.set({...form(), durationMinutes: +$any($event.target).value})" />
+        </div>
+      </div>
+
+      <!-- Room + Track -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Room</label>
+          <input type="text" class="form-input" placeholder="e.g. Main Hall" [value]="form().room"
+            (input)="form.set({...form(), room: $any($event.target).value})" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Track</label>
+          <input type="text" class="form-input" placeholder="e.g. AI, Frontend" [value]="form().track"
+            (input)="form.set({...form(), track: $any($event.target).value})" />
+        </div>
+      </div>
+
+      <!-- Speakers -->
+      <div class="form-group">
+        <label class="form-label">
+          <app-icon name="mic" [size]="15"></app-icon>
+          Speakers
+        </label>
+
+        @if (selectedSpeakers().length > 0) {
+        <div class="selected-speakers">
+          @for (sp of selectedSpeakers(); track sp.id) {
+          <div class="selected-speaker-chip">
+            <div class="sp-avatar">{{ sp.name?.charAt(0) }}</div>
+            <div class="sp-info">
+              <span class="sp-name">{{ sp.name }}</span>
+              <span class="sp-title">{{ sp.title }}</span>
+            </div>
+            <button class="sp-remove" (click)="removeSpeaker(sp.id)" title="Remove">
+              <app-icon name="x" [size]="14"></app-icon>
+            </button>
+          </div>
+          }
+        </div>
+        }
+
+        <div class="speaker-search-wrap">
+          <input type="text" class="form-input" placeholder="Search speakers to add..." [value]="speakerSearch()"
+            (input)="speakerSearch.set($any($event.target).value)" />
+
+          @if (speakerSearch().length > 0 && filteredSpeakers.length > 0) {
+          <div class="speaker-dropdown">
+            @for (sp of filteredSpeakers; track sp.id) {
+            <button class="speaker-option" (click)="addSpeaker(sp)">
+              <div class="sp-avatar-sm">{{ sp.name?.charAt(0) }}</div>
+              <div class="sp-option-info">
+                <strong>{{ sp.name }}</strong>
+                <span>{{ sp.title }}</span>
+              </div>
+              <app-icon name="plus" [size]="14" class="sp-add-icon"></app-icon>
+            </button>
+            }
+          </div>
+          }
+
+          @if (speakerSearch().length > 0 && filteredSpeakers.length === 0) {
+          <div class="speaker-dropdown empty">
+            <app-icon name="search" [size]="16"></app-icon>
+            <p>No speakers found</p>
+          </div>
+          }
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-input" rows="3" placeholder="Brief session description..." [value]="form().description"
+          (input)="form.set({...form(), description: $any($event.target).value})"></textarea>
+      </div>
+
+      <!-- Notes -->
+      <div class="form-group">
+        <label class="form-label">
+          Notes
+          <span class="label-hint">(internal)</span>
+        </label>
+        <input type="text" class="form-input" placeholder="Internal notes..." [value]="form().notes"
+          (input)="form.set({...form(), notes: $any($event.target).value})" />
+      </div>
+
+      <!-- Visible Toggle -->
+      <div class="form-group">
+        <label class="toggle-label">
+          <input type="checkbox" [checked]="form().isVisible"
+            (change)="form.set({...form(), isVisible: $any($event.target).checked})" />
+          <span class="toggle-switch"></span>
+          Visible to attendees
+        </label>
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closeModal()">Cancel</button>
+      <button class="btn btn-primary" (click)="saveItem()" [disabled]="saving()">
+        @if (saving()) {
+        <app-loading-spinner size="sm" />
+        Saving...
+        } @else {
+        @if (editingItem()) {
+        <app-icon name="check" [size]="16"></app-icon>
+        Update
+        } @else {
+        <app-icon name="plus" [size]="16"></app-icon>
+        Create
+        }
+        }
+      </button>
+    </div>
+
+  </div>
+</div>
+}

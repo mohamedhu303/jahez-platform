@@ -1,0 +1,292 @@
+<!-- ===== PAGE TITLE ===== -->
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">
+      <app-icon name="bar-chart-3" [size]="28"></app-icon>
+      Dashboard
+    </h1>
+    <p class="page-subtitle">
+      Welcome back! Here's what's happening with Jahez.
+    </p>
+  </div>
+  <div class="page-header-right">
+    <span class="today-date">
+      <app-icon name="calendar" [size]="16"></app-icon>
+      {{ today | date:'EEEE, MMMM d' }}
+    </span>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="loading-wrapper">
+    <app-loading-spinner size="lg" message="Loading dashboard..." />
+  </div>
+} @else {
+
+  <!-- ===== STAT CARDS ===== -->
+  <div class="stats-grid">
+    @for (card of statCards(); track card.label) {
+      <a [routerLink]="card.link" class="stat-card" [class]="'card-' + card.color">
+        <div class="stat-card-top">
+          <div class="stat-icon-wrap" [class]="'icon-' + card.color">
+            <app-icon [name]="card.icon" [size]="22"></app-icon>
+          </div>
+          <div class="stat-trend">
+            <app-icon name="trending-up" [size]="16"></app-icon>
+          </div>
+        </div>
+        <div class="stat-value">{{ card.value }}</div>
+        <div class="stat-label">{{ card.label }}</div>
+        <div class="stat-sub">{{ card.sub }}</div>
+      </a>
+    }
+  </div>
+
+  <!-- ===== QUICK ACTIONS ===== -->
+  <div class="section-title-row">
+    <h2 class="section-title">Quick Actions</h2>
+  </div>
+
+  <div class="quick-actions">
+    <a routerLink="/admin/events" class="action-btn">
+      <span class="action-icon">
+        <app-icon name="plus" [size]="22"></app-icon>
+      </span>
+      <span class="action-label">New Event</span>
+    </a>
+    <a routerLink="/admin/registrations" class="action-btn">
+      <span class="action-icon">
+        <app-icon name="file-text" [size]="22"></app-icon>
+      </span>
+      <span class="action-label">View Registrations</span>
+    </a>
+    <a routerLink="/admin/attendance" class="action-btn">
+      <span class="action-icon">
+        <app-icon name="qr-code" [size]="22"></app-icon>
+      </span>
+      <span class="action-label">Check-in QR</span>
+    </a>
+    <a routerLink="/admin/certificates" class="action-btn">
+      <span class="action-icon">
+        <app-icon name="award" [size]="22"></app-icon>
+      </span>
+      <span class="action-label">Certificates</span>
+    </a>
+  </div>
+
+  <!-- ===== RECENT EVENTS ===== -->
+  <div class="section-title-row">
+    <h2 class="section-title">Recent Events</h2>
+    <a routerLink="/admin/events" class="see-all-link">
+      See all
+      <app-icon name="arrow-right" [size]="14"></app-icon>
+    </a>
+  </div>
+
+  <div class="table-card">
+    @if (recentEvents().length === 0) {
+      <div class="empty-table">
+        <div class="empty-icon-wrap">
+          <app-icon name="calendar" [size]="40"></app-icon>
+        </div>
+        <p>No events yet. Create your first event!</p>
+        <a routerLink="/admin/events" class="btn btn-primary btn-sm">
+          <app-icon name="plus" [size]="14"></app-icon>
+          Create Event
+        </a>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Type</th>
+              <th>Date</th>
+              <th>Registrations</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of recentEvents(); track event.id) {
+              <tr>
+                <td>
+                  <div class="event-cell">
+                    <div class="event-thumb">
+                      <img
+                        [src]="event.bannerImageUrl || 'assets/images/event-placeholder.jpg'"
+                        [alt]="event.title"
+                      />
+                    </div>
+                    <div class="event-info">
+                      <span class="event-name">{{ event.title }}</span>
+                      <span class="event-price">
+                        {{ event.price === 0 ? 'Free' : 'EGP ' + event.price }}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge" [class]="event.type === 'Online' ? 'badge-info' : 'badge-primary'">
+                    <app-icon [name]="event.type === 'Online' ? 'monitor' : 'map-pin'" [size]="12"></app-icon>
+                    {{ event.type }}
+                  </span>
+                </td>
+                <td class="date-cell">
+                  {{ event.date | date:'MMM d, y' }}
+                </td>
+                <td class="number-cell">
+                  {{ event.registrationCount ?? 0 }}
+                </td>
+                <td>
+                  <span class="badge" [class]="getStatusClass(event.status)">
+                    {{ event.status }}
+                  </span>
+                </td>
+                <td>
+                  <div class="action-btns">
+                    <a
+                      [routerLink]="['/events', event.id]"
+                      class="icon-btn"
+                      target="_blank"
+                      title="View"
+                    >
+                      <app-icon name="eye" [size]="16"></app-icon>
+                    </a>
+                    <a
+                      routerLink="/admin/events"
+                      class="icon-btn"
+                      title="Edit"
+                    >
+                      <app-icon name="edit" [size]="16"></app-icon>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  <!-- ===== STATS OVERVIEW ===== -->
+  @if (stats(); as s) {
+    <div class="section-title-row">
+      <h2 class="section-title">Overview</h2>
+    </div>
+
+    <div class="activity-row">
+      <div class="activity-card">
+        <div class="activity-icon">
+          <app-icon name="trending-up" [size]="18"></app-icon>
+        </div>
+        <span class="activity-num">{{ s.registrationsToday }}</span>
+        <span class="activity-label">Registrations Today</span>
+      </div>
+      <div class="activity-card">
+        <div class="activity-icon">
+          <app-icon name="calendar" [size]="18"></app-icon>
+        </div>
+        <span class="activity-num">{{ s.registrationsThisWeek }}</span>
+        <span class="activity-label">This Week</span>
+      </div>
+      <div class="activity-card">
+        <div class="activity-icon">
+          <app-icon name="bar-chart-3" [size]="18"></app-icon>
+        </div>
+        <span class="activity-num">{{ s.registrationsThisMonth }}</span>
+        <span class="activity-label">This Month</span>
+      </div>
+      <div class="activity-card">
+        <div class="activity-icon">
+          <app-icon name="clock" [size]="18"></app-icon>
+        </div>
+        <span class="activity-num">{{ s.pendingRegistrations }}</span>
+        <span class="activity-label">Pending</span>
+      </div>
+    </div>
+
+    <div class="overview-grid">
+
+      <!-- Registrations Split -->
+      <div class="overview-card">
+        <h3 class="overview-card-title">Registrations Split</h3>
+        <div class="donut-chart">
+          <svg viewBox="0 0 120 120">
+            <circle
+              cx="60" cy="60" r="45"
+              fill="none"
+              stroke="#E5E5E5"
+              stroke-width="18"
+            />
+            <circle
+              cx="60" cy="60" r="45"
+              fill="none"
+              stroke="var(--primary)"
+              stroke-width="18"
+              stroke-dasharray="283"
+              [attr.stroke-dashoffset]="283 - (283 * s.confirmedRegistrations / (s.totalRegistrations || 1))"
+              stroke-linecap="round"
+              transform="rotate(-90 60 60)"
+            />
+          </svg>
+          <div class="donut-center">
+            <span class="donut-pct">
+              {{ s.totalRegistrations > 0
+                ? ((s.confirmedRegistrations / s.totalRegistrations) * 100 | number:'1.0-0')
+                : 0 }}%
+            </span>
+            <span class="donut-label">Confirmed</span>
+          </div>
+        </div>
+        <div class="donut-legend">
+          <div class="legend-item">
+            <span class="legend-dot primary"></span>
+            <span>Confirmed ({{ s.confirmedRegistrations }})</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot gray"></span>
+            <span>Pending ({{ s.pendingRegistrations }})</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attendance Rate -->
+      <div class="overview-card">
+        <h3 class="overview-card-title">Attendance Rate</h3>
+        <div class="rate-display">
+          <span class="rate-value">{{ s.averageAttendanceRate }}%</span>
+          <span class="rate-label">Average attendance across all events</span>
+        </div>
+        <div class="rate-bar-wrap">
+          <div class="rate-bar">
+            <div class="rate-fill" [style.width.%]="s.averageAttendanceRate"></div>
+          </div>
+          <div class="rate-bar-labels">
+            <span>0%</span>
+            <span>50%</span>
+            <span>100%</span>
+          </div>
+        </div>
+        <div class="rate-breakdown">
+          <div class="rb-item">
+            <span class="rb-num">{{ s.totalEvents }}</span>
+            <span class="rb-label">Total Events</span>
+          </div>
+          <div class="rb-item">
+            <span class="rb-num">{{ s.completedEvents }}</span>
+            <span class="rb-label">Completed</span>
+          </div>
+          <div class="rb-item">
+            <span class="rb-num">{{ s.publishedEvents }}</span>
+            <span class="rb-label">Published</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  }
+
+}

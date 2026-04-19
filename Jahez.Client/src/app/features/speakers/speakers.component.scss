@@ -1,0 +1,388 @@
+// ============================================
+// PAGE HEADER
+// ============================================
+
+.page-header {
+  background: linear-gradient(
+    135deg,
+    rgba(150, 249, 17, 0.06) 0%,
+    rgba(255, 255, 255, 0) 60%
+  );
+  border-bottom: 1px solid var(--border-light);
+  padding: 4rem 0 3rem;
+  text-align: center;
+}
+
+.section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(150, 249, 17, 0.1);
+  color: var(--primary-dark);
+  border: 1px solid rgba(150, 249, 17, 0.25);
+  padding: 0.35rem 1rem;
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.page-title {
+  font-family: var(--font-heading);
+  font-weight: 900;
+  font-size: clamp(2rem, 5vw, 3rem);
+  color: var(--dark);
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.5px;
+}
+
+.page-subtitle {
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  max-width: 480px;
+  margin: 0 auto 2rem;
+  line-height: 1.7;
+}
+
+// ===== Search =====
+.search-wrapper {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.search-icon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.875rem 1rem 0.875rem 2.75rem;
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-xl);
+  font-size: 0.95rem;
+  font-family: var(--font-body);
+  background: white;
+  color: var(--text-primary);
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-sm);
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(150, 249, 17, 0.12);
+  }
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+}
+
+// ============================================
+// SPEAKERS SECTION
+// ============================================
+
+.speakers-section {
+  padding: 3rem 0 5rem;
+  background: #fafafa;
+}
+
+.results-count {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 1.5rem;
+
+  strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+}
+
+// ============================================
+// SPEAKERS GRID
+// ============================================
+
+.speakers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ============================================
+// SPEAKER CARD
+// ============================================
+
+.speaker-card {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.3s ease;
+  height: 100%;
+
+  &:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    border-color: rgba(150, 249, 17, 0.3);
+
+    .speaker-photo img {
+      transform: scale(1.05);
+    }
+
+    .view-profile {
+      color: var(--primary-dark);
+      gap: 0.6rem;
+    }
+  }
+}
+
+.card-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
+}
+
+// ============================================
+// PHOTO
+// ============================================
+
+.speaker-photo {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+  background: var(--border-light);
+  flex-shrink: 0;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    transition: transform 0.4s ease;
+  }
+}
+
+.featured-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(150, 249, 17, 0.92);
+  color: var(--dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-full);
+  backdrop-filter: blur(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+// ============================================
+// BODY
+// ============================================
+
+.speaker-body {
+  padding: 1.25rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.speaker-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text-primary);
+  line-height: 1.2;
+  margin: 0;
+}
+
+.speaker-title {
+  font-size: 0.875rem;
+  color: var(--primary-dark);
+  font-weight: 600;
+  margin: 0;
+}
+
+.speaker-bio {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin: 0.25rem 0 0;
+  flex: 1;
+}
+
+// ============================================
+// FOOTER
+// ============================================
+
+.speaker-footer {
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--border-light);
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.speaker-socials {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.social-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border-light);
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+
+  &:hover {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+
+  &.linkedin {
+    border-color: #0A66C2;
+    color: #0A66C2;
+    &:hover { background: #0A66C2; color: white; }
+  }
+
+  &.behance {
+    border-color: #1769ff;
+    color: #1769ff;
+    &:hover { background: #1769ff; color: white; }
+  }
+
+  &.github {
+    border-color: #333;
+    color: #333;
+    &:hover { background: #333; color: white; }
+  }
+
+  &.website {
+    border-color: var(--primary-dark);
+    color: var(--primary-dark);
+    &:hover { background: var(--primary-dark); color: white; }
+  }
+}
+
+.view-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  &:hover {
+    color: var(--primary-dark);
+    gap: 0.6rem;
+  }
+}
+
+// ============================================
+// SKELETONS
+// ============================================
+
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 0.5rem;
+}
+
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-card {
+  background: white;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  overflow: hidden;
+}
+
+.skeleton-img   { height: 220px; width: 100%; border-radius: 0; }
+.skeleton-body  { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.skeleton-name  { height: 22px; width: 65%; }
+.skeleton-title { height: 16px; width: 80%; }
+.skeleton-bio   { height: 14px; width: 100%; }
+
+// ============================================
+// EMPTY STATE
+// ============================================
+
+.empty-state {
+  text-align: center;
+  padding: 5rem 2rem;
+  background: white;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+
+  .empty-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: var(--radius-xl);
+    background: rgba(150, 249, 17, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.25rem;
+    color: var(--primary-dark);
+  }
+
+  h3 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+  }
+
+  p {
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+  }
+}

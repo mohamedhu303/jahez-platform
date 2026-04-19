@@ -1,0 +1,178 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="file-text" [size]="28"></app-icon>
+      Registrations
+    </h1>
+    <p class="page-subtitle">View and manage event registrations.</p>
+  </div>
+
+  @if (selectedEvent() && registrations().length > 0) {
+    <button class="btn btn-outline btn-sm" (click)="exportCSV()">
+      <app-icon name="download" [size]="15"></app-icon>
+      Export CSV
+    </button>
+  }
+</div>
+
+<!-- FILTERS ROW -->
+<div class="filters-row">
+  <select
+    class="filter-select"
+    [value]="selectedEvent()"
+    (change)="onEventChange($any($event.target).value)"
+  >
+    <option value="">— Select an event —</option>
+    @for (event of events(); track event.id) {
+      <option [value]="event.id">{{ event.title }}</option>
+    }
+  </select>
+
+  <div class="search-wrap">
+    <app-icon name="search" [size]="18" class="s-icon"></app-icon>
+    <input
+      type="text"
+      class="search-input"
+      placeholder="Search by name or email..."
+      [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)"
+    />
+  </div>
+
+  <select
+    class="filter-select small"
+    [value]="filterStatus()"
+    (change)="filterStatus.set($any($event.target).value)"
+  >
+    <option value="all">All Statuses</option>
+    <option value="confirmed">Confirmed</option>
+    <option value="pending">Pending</option>
+    <option value="cancelled">Cancelled</option>
+  </select>
+</div>
+
+<!-- RESULTS INFO -->
+@if (selectedEvent()) {
+  <div class="results-info">
+    <span>
+      Showing <strong>{{ filtered().length }}</strong>
+      of <strong>{{ registrations().length }}</strong> registrations
+    </span>
+  </div>
+}
+
+<!-- TABLE -->
+<div class="table-card">
+
+  @if (!selectedEvent()) {
+    <div class="empty-table">
+      <div class="empty-icon-wrap">
+        <app-icon name="file-text" [size]="40"></app-icon>
+      </div>
+      <p>Select an event to view registrations.</p>
+    </div>
+
+  } @else if (loading()) {
+    <div class="table-loading">
+      <app-loading-spinner size="md" />
+    </div>
+
+  } @else if (filtered().length === 0) {
+    <div class="empty-table">
+      <div class="empty-icon-wrap">
+        <app-icon name="search" [size]="40"></app-icon>
+      </div>
+      <p>No registrations found.</p>
+    </div>
+
+  } @else {
+    <div class="table-wrapper">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Session</th>
+            <th>Payment</th>
+            <th>Status</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (reg of filtered(); track reg.id; let i = $index) {
+            <tr>
+              <td class="num-cell">{{ i + 1 }}</td>
+
+              <!-- Name -->
+              <td>
+                <div class="name-cell">
+                  <div class="name-avatar">
+                    {{ reg.firstName.charAt(0) }}{{ reg.lastName.charAt(0) }}
+                  </div>
+                  <span class="name-text">{{ reg.fullName }}</span>
+                </div>
+              </td>
+
+              <!-- Email -->
+              <td class="email-cell">{{ reg.email }}</td>
+
+              <!-- Phone -->
+              <td class="phone-cell">{{ reg.phoneNumber || '—' }}</td>
+
+              <!-- Session -->
+              <td class="session-cell">{{ reg.selectedSession ?? '—' }}</td>
+
+              <!-- Payment -->
+              <td>
+                <span class="badge" [class]="reg.isPaid ? 'badge-success' : 'badge-warning'">
+                  @if (reg.isPaid) {
+                    <app-icon name="check" [size]="12"></app-icon>
+                    Paid
+                  } @else {
+                    <app-icon name="clock" [size]="12"></app-icon>
+                    Pending
+                  }
+                </span>
+              </td>
+
+              <!-- Status -->
+              <td>
+                <select
+                  class="status-select"
+                  [value]="reg.statusString.toLowerCase()"
+                  (change)="updateStatus(reg, $any($event.target).value)"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </td>
+
+              <!-- Date -->
+              <td class="date-cell">
+                {{ reg.registrationTime | date:'MMM d' }}
+              </td>
+
+              <!-- Actions -->
+              <td>
+                <button
+                  class="icon-btn"
+                  (click)="sendConfirmation(reg)"
+                  title="Send confirmation email"
+                >
+                  <app-icon name="mail" [size]="16"></app-icon>
+                </button>
+              </td>
+
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>

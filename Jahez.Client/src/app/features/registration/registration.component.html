@@ -1,0 +1,460 @@
+<!-- ============================================
+     REGISTRATION PAGE
+     ============================================ -->
+
+@if (loadingEvent()) {
+<div class="loading-screen">
+  <app-loading-spinner size="lg" message="Loading event details..." />
+</div>
+
+} @else if (step() === 'success') {
+<div class="success-screen">
+  <div class="success-card">
+
+    <div class="success-icon">
+      <svg viewBox="0 0 52 52" class="checkmark">
+        <circle cx="26" cy="26" r="25" fill="none" class="checkmark-circle" />
+        <path fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" class="checkmark-check" />
+      </svg>
+    </div>
+
+    <h1 class="success-title">You're Registered!</h1>
+    <p class="success-subtitle">
+      Welcome to <strong>{{ event()?.title }}</strong>!
+      We're excited to have you.
+    </p>
+
+    <div class="details-card">
+      <h3 class="details-title">Registration Details</h3>
+      <div class="details-grid">
+        <div class="detail-row">
+          <span class="detail-label">Name</span>
+          <span class="detail-value">
+            {{ registration()?.firstName }} {{ registration()?.lastName }}
+          </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Email</span>
+          <span class="detail-value">{{ registration()?.email }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Event</span>
+          <span class="detail-value">{{ event()?.title }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Date</span>
+          <span class="detail-value">
+            {{ event()?.date | date:'MMMM d, y' }} at {{ event()?.time }}
+          </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Type</span>
+          <span class="detail-value">{{ event()?.type }}</span>
+        </div>
+        @if (registration()?.sessionSelected) {
+        <div class="detail-row">
+          <span class="detail-label">Session</span>
+          <span class="detail-value">{{ registration()?.sessionSelected }}</span>
+        </div>
+        }
+        <div class="detail-row">
+          <span class="detail-label">Status</span>
+          <span class="detail-value success-badge">
+            <app-icon name="check-circle" [size]="16"></app-icon>
+            Confirmed
+          </span>
+        </div>
+      </div>
+    </div>
+
+    @if (isOnline && event()?.showMeeting && event()?.meetingLink) {
+    <div class="meeting-reveal">
+      <div class="meeting-icon">
+        <app-icon name="monitor" [size]="32"></app-icon>
+      </div>
+      <h3>Here's your meeting link!</h3>
+      <p>Join us online on the day of the event:</p>
+      <a [href]="event()?.meetingLink" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">
+        <app-icon name="external-link" [size]="20"></app-icon>
+        Join Meeting
+      </a>
+      <p class="meeting-tip">
+        <app-icon name="info" [size]="14"></app-icon>
+        Save this link — you'll need it on event day.
+      </p>
+    </div>
+    } @else if (isOnline) {
+    <div class="meeting-pending">
+      <div class="pending-icon">
+        <app-icon name="clock" [size]="20"></app-icon>
+      </div>
+      <p>
+        The meeting link will be shared closer to the event date.
+        Check your email or our social media.
+      </p>
+    </div>
+    }
+
+    <div class="whats-next">
+      <h3>What's Next?</h3>
+      <div class="next-steps">
+        <div class="next-step">
+          <span class="step-num">1</span>
+          <span>Add the event to your calendar</span>
+        </div>
+        <div class="next-step">
+          <span class="step-num">2</span>
+          <span>Follow us on social media for updates</span>
+        </div>
+        <div class="next-step">
+          <span class="step-num">3</span>
+          @if (isOnline) {
+          <span>Join the meeting link on the event day</span>
+          } @else {
+          <span>Show up at the venue on time</span>
+          }
+        </div>
+        <div class="next-step">
+          <span class="step-num">4</span>
+          <span>Get your certificate after attending!</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="success-actions">
+      <a routerLink="/events" class="btn btn-primary btn-lg">
+        <app-icon name="calendar" [size]="20"></app-icon>
+        Explore More Events
+      </a>
+      <a [routerLink]="['/events', eventId]" class="btn btn-outline btn-lg">
+        <app-icon name="arrow-left" [size]="18"></app-icon>
+        Back to Event
+      </a>
+    </div>
+
+  </div>
+</div>
+
+} @else {
+
+@if (event(); as ev) {
+<div class="registration-page">
+
+  <div class="page-header">
+    <div class="container">
+      <nav class="breadcrumb">
+        <a routerLink="/">Home</a>
+        <span class="crumb-sep">
+          <app-icon name="chevron-right" [size]="14"></app-icon>
+        </span>
+        <a routerLink="/events">Events</a>
+        <span class="crumb-sep">
+          <app-icon name="chevron-right" [size]="14"></app-icon>
+        </span>
+        <span>Register</span>
+      </nav>
+      <h1 class="page-title">Register for Event</h1>
+      <p class="page-subtitle">Fill in your details to secure your spot.</p>
+    </div>
+  </div>
+
+  <div class="form-page">
+    <div class="container">
+      <div class="form-layout">
+
+        <!-- ===== LEFT: FORM ===== -->
+        <div class="form-main">
+          <div class="form-card">
+            <div class="form-card-header">
+              <h2 class="form-card-title">Your Information</h2>
+              <p class="form-card-subtitle">
+                All fields marked with
+                <span class="required-mark">*</span> are required.
+              </p>
+            </div>
+
+            <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">
+                    First Name <span class="required-mark">*</span>
+                  </label>
+                  <input type="text" class="form-input" [class.error]="isInvalid('firstName')"
+                    formControlName="firstName" placeholder="Ahmed" autocomplete="given-name" />
+                  @if (isInvalid('firstName')) {
+                  <span class="form-error">{{ getError('firstName') }}</span>
+                  }
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">
+                    Last Name <span class="required-mark">*</span>
+                  </label>
+                  <input type="text" class="form-input" [class.error]="isInvalid('lastName')" formControlName="lastName"
+                    placeholder="Mohamed" autocomplete="family-name" />
+                  @if (isInvalid('lastName')) {
+                  <span class="form-error">{{ getError('lastName') }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  Email Address <span class="required-mark">*</span>
+                </label>
+                <input type="email" class="form-input" [class.error]="isInvalid('email')" formControlName="email"
+                  placeholder="ahmed&#64;example.com" autocomplete="email" />
+                @if (isInvalid('email')) {
+                <span class="form-error">{{ getError('email') }}</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  Phone Number <span class="required-mark">*</span>
+                </label>
+                <input type="tel" class="form-input" [class.error]="isInvalid('phone')" formControlName="phone"
+                  placeholder="+201012345678" autocomplete="tel" />
+                <span class="form-hint">
+                  Include country code (e.g. +20 for Egypt)
+                </span>
+                @if (isInvalid('phone')) {
+                <span class="form-error">{{ getError('phone') }}</span>
+                }
+              </div>
+
+              <!-- Governorate -->
+              <div class="form-group">
+                <label class="form-label">
+                  Governorate <span class="required-mark">*</span>
+                </label>
+                <select class="form-input form-select" [class.error]="isInvalid('governorate')"
+                  formControlName="governorate">
+                  <option value="" disabled>Select your governorate...</option>
+                  @for (gov of governorates; track gov) {
+                  <option [value]="gov">{{ gov }}</option>
+                  }
+                </select>
+                @if (isInvalid('governorate')) {
+                <span class="form-error">{{ getError('governorate') }}</span>
+                }
+              </div>
+
+              <!-- Student / Graduate -->
+              <div class="form-group">
+                <label class="form-label">
+                  Status <span class="required-mark">*</span>
+                </label>
+                <div class="attendee-type-row">
+                  <label class="type-option" [class.selected]="form.get('attendeeType')?.value === 'Student'">
+                    <input type="radio" formControlName="attendeeType" value="Student" class="type-radio" />
+                    <app-icon name="graduation-cap" [size]="18"></app-icon>
+                    Student
+                  </label>
+                  <label class="type-option" [class.selected]="form.get('attendeeType')?.value === 'Graduate'">
+                    <input type="radio" formControlName="attendeeType" value="Graduate" class="type-radio" />
+                    <app-icon name="award" [size]="18"></app-icon>
+                    Graduate
+                  </label>
+                </div>
+                @if (isInvalid('attendeeType')) {
+                <span class="form-error">{{ getError('attendeeType') }}</span>
+                }
+              </div>
+
+              <!-- University -->
+              <div class="form-group">
+                <label class="form-label">
+                  University <span class="required-mark">*</span>
+                </label>
+                <input type="text" class="form-input" [class.error]="isInvalid('university')"
+                  formControlName="university" placeholder="e.g. Cairo University" />
+                @if (isInvalid('university')) {
+                <span class="form-error">{{ getError('university') }}</span>
+                }
+              </div>
+
+              <!-- Faculty -->
+              <div class="form-group">
+                <label class="form-label">
+                  Faculty / Major <span class="required-mark">*</span>
+                </label>
+                <input type="text" class="form-input" [class.error]="isInvalid('faculty')" formControlName="faculty"
+                  placeholder="e.g. Faculty of Engineering" />
+                @if (isInvalid('faculty')) {
+                <span class="form-error">{{ getError('faculty') }}</span>
+                }
+              </div>
+
+              <!-- Academic Year — يظهر فقط لو Student -->
+              @if (isStudent) {
+              <div class="form-group">
+                <label class="form-label">
+                  Academic Year <span class="required-mark">*</span>
+                </label>
+                <select class="form-input form-select" [class.error]="isInvalid('academicYear')"
+                  formControlName="academicYear">
+                  <option value="" disabled>Select your year...</option>
+                  @for (year of academicYears; track year) {
+                  <option [value]="year">{{ year }}</option>
+                  }
+                </select>
+                @if (isInvalid('academicYear')) {
+                <span class="form-error">{{ getError('academicYear') }}</span>
+                }
+              </div>
+              }
+
+              @if (isOnline && agenda().length > 0) {
+              <div class="form-group">
+                <label class="form-label">
+                  Select Session <span class="required-mark">*</span>
+                </label>
+                <select class="form-select" [class.error]="isInvalid('sessionSelected')"
+                  formControlName="sessionSelected">
+                  <option value="" disabled>Choose a session...</option>
+                  @for (item of agenda(); track item.id) {
+                  <option [value]="item.title">
+                    {{ item.time }} — {{ item.title }}
+                    @if (item.speakerName) {
+                    ({{ item.speakerName }})
+                    }
+                  </option>
+                  }
+                </select>
+                @if (isInvalid('sessionSelected')) {
+                <span class="form-error">{{ getError('sessionSelected') }}</span>
+                }
+              </div>
+              }
+
+              <!-- LinkedIn Profile — Optional -->
+              <div class="form-group">
+                <label class="form-label">
+                  LinkedIn Profile
+                  <span class="optional-tag">Optional</span>
+                </label>
+                <input type="url" class="form-input" formControlName="linkedInUrl"
+                  placeholder="https://linkedin.com/in/your-profile" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  Promo Code
+                  <span class="optional-tag">Optional</span>
+                </label>
+                <div class="promo-wrapper">
+                  <input type="text" class="form-input promo-input" formControlName="promoCode"
+                    placeholder="Enter promo code" style="text-transform: uppercase;" />
+                  <span class="promo-icon">
+                    <app-icon name="tag" [size]="18"></app-icon>
+                  </span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="checkbox-label" [class.error]="isInvalid('agreeTerms')">
+                  <input type="checkbox" class="checkbox-input" formControlName="agreeTerms" />
+                  <span class="checkbox-box"></span>
+                  <span class="checkbox-text">
+                    I agree to the
+                    <a href="/terms" class="terms-link">Terms & Conditions</a>
+                    and
+                    <a href="/privacy-policy" class="terms-link">Privacy Policy</a>
+                  </span>
+                </label>
+                @if (isInvalid('agreeTerms')) {
+                <span class="form-error">{{ getError('agreeTerms') }}</span>
+                }
+              </div>
+
+              @if (serverError()) {
+              <div class="server-error">
+                <app-icon name="alert-circle" [size]="18"></app-icon>
+                {{ serverError() }}
+              </div>
+              }
+
+              <button type="submit" class="btn btn-primary btn-lg submit-btn" [disabled]="submitting()">
+                @if (submitting()) {
+                <app-loading-spinner size="sm" />
+                <span>Submitting...</span>
+                } @else {
+                <app-icon name="send" [size]="20"></app-icon>
+                <span>
+                  {{ isFree ? 'Register for Free' : 'Register & Pay ' + formatPrice(ev.price) }}
+                </span>
+                }
+              </button>
+
+              <p class="submit-note">
+                <app-icon name="shield-check" [size]="14"></app-icon>
+                Your information is safe and will never be shared.
+              </p>
+
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== RIGHT: EVENT SUMMARY ===== -->
+        <aside class="form-sidebar">
+          <div class="event-summary">
+            <div class="summary-banner">
+              <img [src]="ev.bannerImageUrl || 'assets/images/event-placeholder.jpg'" [alt]="ev.title" />
+            </div>
+            <div class="summary-body">
+              <div class="summary-badges">
+                <span class="badge" [class]="isOnline ? 'badge-info' : 'badge-primary'">
+                  <app-icon [name]="isOnline ? 'monitor' : 'map-pin'" [size]="14"></app-icon>
+                  {{ isOnline ? 'Online' : 'Offline' }}
+                </span>
+                <span class="badge" [class]="isFree ? 'badge-success' : 'badge-warning'">
+                  {{ formatPrice(ev.price) }}
+                </span>
+              </div>
+              <h3 class="summary-title">{{ ev.title }}</h3>
+              <div class="summary-details">
+                <div class="summary-row">
+                  <app-icon name="calendar" [size]="15" class="s-icon"></app-icon>
+                  {{ ev.date | date:'EEE, MMM d, y' }}
+                </div>
+                <div class="summary-row">
+                  <app-icon name="clock" [size]="15" class="s-icon"></app-icon>
+                  {{ ev.time }}
+                </div>
+                @if (!isOnline && ev.location) {
+                <div class="summary-row">
+                  <app-icon name="map-pin" [size]="15" class="s-icon"></app-icon>
+                  {{ ev.location }}
+                </div>
+                }
+              </div>
+
+              <div class="price-breakdown">
+                <div class="price-row">
+                  <span>Registration fee</span>
+                  <span>{{ formatPrice(ev.price) }}</span>
+                </div>
+                <div class="price-total">
+                  <span>Total</span>
+                  <span>{{ formatPrice(ev.price) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="security-badge">
+            <app-icon name="lock" [size]="16"></app-icon>
+            <span>Secure & encrypted registration</span>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+}
+
+}

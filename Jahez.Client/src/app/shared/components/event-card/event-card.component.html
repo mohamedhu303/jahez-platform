@@ -1,0 +1,78 @@
+<article class="event-card" [routerLink]="['/events', event.id]">
+
+  <div class="card-image">
+    <img
+      [src]="event.bannerImageUrl || 'assets/images/event-placeholder.jpg'"
+      [alt]="event.title"
+      loading="lazy"
+    />
+    <div class="card-badges">
+      <span class="badge" [ngClass]="isOnline ? 'badge-info' : 'badge-primary'">
+        <app-icon [name]="isOnline ? 'monitor' : 'map-pin'" [size]="13"></app-icon>
+        {{ isOnline ? 'Online' : 'Offline' }}
+      </span>
+      <span class="badge" [ngClass]="isPaid ? 'badge-warning' : 'badge-success'">
+        {{ formattedPrice }}
+      </span>
+    </div>
+    <div class="card-status">
+      <span class="badge" [ngClass]="statusBadge.class">
+        {{ statusBadge.label }}
+      </span>
+    </div>
+  </div>
+
+  <div class="card-content">
+
+    @if (event.tags && event.tags.length > 0) {
+      <div class="card-tags">
+        @for (tag of event.tags.slice(0, 3); track tag) {
+          <span class="tag">#{{ tag }}</span>
+        }
+      </div>
+    }
+
+    <h3 class="card-title">{{ event.title }}</h3>
+
+    <div class="card-meta">
+
+      <!-- Date -->
+      <div class="meta-item">
+        <app-icon name="calendar" [size]="15" class="meta-icon"></app-icon>
+        <span class="card-date">{{ formatDateRange(event) }}</span>
+        @if (event.isMultiDay && event.durationDays) {
+          <span class="multi-day-chip">
+            <app-icon name="calendar-range" [size]="12"></app-icon>
+            {{ event.durationDays }}-Day
+          </span>
+        }
+      </div>
+
+      <!-- Time -->
+      <div class="meta-item">
+        <app-icon name="clock" [size]="15" class="meta-icon"></app-icon>
+        <span>{{ event.time }}</span>
+      </div>
+
+      <!-- Location -->
+      @if (!isOnline && event.location) {
+        <div class="meta-item">
+          <app-icon name="map-pin" [size]="15" class="meta-icon"></app-icon>
+          <span>{{ event.location }}</span>
+        </div>
+      }
+
+    </div>
+
+    <div class="card-footer">
+      <span class="price-tag">{{ formattedPrice }}</span>
+      <button
+        class="btn btn-primary btn-sm"
+        [disabled]="!event.registrationOpen"
+      >
+        {{ !event.registrationOpen ? 'Closed' : 'Register' }}
+      </button>
+    </div>
+
+  </div>
+</article>

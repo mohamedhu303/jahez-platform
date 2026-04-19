@@ -1,0 +1,113 @@
+<div class="login-page">
+
+  <!-- Background -->
+  <div class="login-bg">
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <div class="login-container">
+
+    <!-- Logo -->
+    <div class="login-logo">
+      <img src="images/assets/jahez.eg-logo.png" alt="Jahez Logo" class="logo-img" />
+      <span class="logo-tag">Admin Panel</span>
+    </div>
+
+    <!-- Card -->
+    <div class="login-card">
+      <div class="card-header">
+        <h1 class="card-title">Welcome back</h1>
+        <p class="card-subtitle">Sign in to manage your events</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+
+        <!-- Username -->
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <div class="input-wrapper">
+            <app-icon name="user" [size]="18" class="input-icon"></app-icon>
+            <input
+              type="text"
+              class="form-input"
+              [class.error]="isInvalid('username')"
+              formControlName="username"
+              placeholder="admin"
+              autocomplete="username"
+            />
+          </div>
+          @if (isInvalid('username')) {
+            <span class="form-error">Username is required</span>
+          }
+        </div>
+
+        <!-- Password -->
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-wrapper">
+            <app-icon name="lock" [size]="18" class="input-icon"></app-icon>
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              class="form-input"
+              [class.error]="isInvalid('password')"
+              formControlName="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              (click)="togglePassword()"
+              [title]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              @if (showPassword()) {
+                <app-icon name="eye-off" [size]="18"></app-icon>
+              } @else {
+                <app-icon name="eye" [size]="18"></app-icon>
+              }
+            </button>
+          </div>
+          @if (isInvalid('password')) {
+            <span class="form-error">
+              Password must be at least 6 characters
+            </span>
+          }
+        </div>
+
+        <!-- Error Message -->
+        @if (error()) {
+          <div class="error-alert">
+            <app-icon name="alert-circle" [size]="16"></app-icon>
+            {{ error() }}
+          </div>
+        }
+
+        <!-- Submit -->
+        <button
+          type="submit"
+          class="btn btn-primary submit-btn"
+          [disabled]="loading()"
+        >
+          @if (loading()) {
+            <app-loading-spinner size="sm" />
+            <span>Signing in...</span>
+          } @else {
+            <app-icon name="log-out" [size]="18"></app-icon>
+            <span>Sign In</span>
+          }
+        </button>
+
+      </form>
+    </div>
+
+    <p class="back-link">
+      <a href="/">
+        <app-icon name="arrow-left" [size]="16"></app-icon>
+        Back to website
+      </a>
+    </p>
+
+  </div>
+</div>

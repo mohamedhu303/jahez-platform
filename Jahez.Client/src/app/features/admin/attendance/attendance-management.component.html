@@ -1,0 +1,279 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="check-circle" [size]="28"></app-icon>
+      Attendance Tracking
+    </h1>
+    <p class="page-subtitle">Monitor check-ins and generate QR codes.</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-success" (click)="openScanner()" [disabled]="!selectedEvent()">
+      <app-icon name="qr-code" [size]="18"></app-icon>
+      Scan QR
+    </button>
+    <button class="btn btn-primary" (click)="generateQR()" [disabled]="!selectedEvent()">
+      <app-icon name="qr-code" [size]="18"></app-icon>
+      Generate QR
+    </button>
+    @if (selectedEvent() && attendance().length > 0) {
+    <button class="btn btn-outline btn-sm" (click)="exportAttendance()">
+      <app-icon name="download" [size]="15"></app-icon>
+      Export CSV
+    </button>
+    }
+  </div>
+</div>
+
+<!-- EVENT SELECTOR -->
+<div class="selector-row">
+  <select class="event-select" [value]="selectedEvent()" (change)="onEventChange($any($event.target).value)">
+    <option value="">— Select an event —</option>
+    @for (event of events(); track event.id) {
+    <option [value]="event.id">{{ event.title }}</option>
+    }
+  </select>
+
+  @if (selectedEvent()) {
+  <div class="search-wrap">
+    <app-icon name="search" [size]="18" class="s-icon"></app-icon>
+    <input type="text" class="search-input" placeholder="Search attendees..." [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)" />
+  </div>
+  }
+</div>
+
+<!-- STATS -->
+@if (stats(); as s) {
+<div class="stats-row">
+  <div class="mini-stat">
+    <div class="mini-icon">
+      <app-icon name="users" [size]="20"></app-icon>
+    </div>
+    <div class="mini-info">
+      <span class="mini-value">{{ s.totalRegistered ?? 0 }}</span>
+      <span class="mini-label">Registered</span>
+    </div>
+  </div>
+  <div class="mini-stat">
+    <div class="mini-icon success">
+      <app-icon name="check-circle" [size]="20"></app-icon>
+    </div>
+    <div class="mini-info">
+      <span class="mini-value">{{ s.totalCheckedIn ?? 0 }}</span>
+      <span class="mini-label">Checked In</span>
+    </div>
+  </div>
+  <div class="mini-stat highlight">
+    <div class="mini-icon highlight">
+      <app-icon name="trending-up" [size]="20"></app-icon>
+    </div>
+    <div class="mini-info">
+      <span class="mini-value">{{ s.attendanceRate ?? 0 }}%</span>
+      <span class="mini-label">Attendance Rate</span>
+    </div>
+  </div>
+  <div class="mini-stat">
+    <div class="mini-icon warning">
+      <app-icon name="alert-circle" [size]="20"></app-icon>
+    </div>
+    <div class="mini-info">
+      <span class="mini-value">
+        {{ (s.totalRegistered ?? 0) - (s.totalCheckedIn ?? 0) }}
+      </span>
+      <span class="mini-label">Absent</span>
+    </div>
+  </div>
+</div>
+
+<div class="progress-card">
+  <div class="progress-header">
+    <span class="progress-label">Attendance Progress</span>
+    <span class="progress-pct">{{ s.attendanceRate ?? 0 }}%</span>
+  </div>
+  <div class="progress-bar">
+    <div class="progress-fill" [style.width.%]="s.attendanceRate ?? 0"></div>
+  </div>
+  <div class="progress-sub">
+    {{ s.totalCheckedIn ?? 0 }} out of {{ s.totalRegistered ?? 0 }} attendees
+  </div>
+</div>
+}
+
+<!-- TABLE -->
+<div class="table-card">
+  @if (!selectedEvent()) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="check-circle" [size]="40"></app-icon>
+    </div>
+    <p>Select an event to view check-in records.</p>
+  </div>
+  } @else if (loading()) {
+  <div class="table-loading">
+    <app-loading-spinner size="md" message="Loading attendance..." />
+  </div>
+  } @else if (filteredAttendance.length === 0) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="users" [size]="40"></app-icon>
+    </div>
+    <p>No check-ins recorded yet.</p>
+  </div>
+  } @else {
+  <div class="table-wrapper">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Attendee</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Check-in Time</th>
+          <th>Status</th>
+          <th>Checked By</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (rec of filteredAttendance; track rec.id; let i = $index) {
+        <tr>
+          <td class="num-cell">{{ i + 1 }}</td>
+          <td>
+            <div class="attendee-cell">
+              <div class="attendee-avatar">
+                {{ rec.attendeeName?.charAt(0) ?? '?' }}
+              </div>
+              <span class="attendee-name">
+                {{ rec.attendeeName ?? '—' }}
+              </span>
+            </div>
+          </td>
+          <td class="email-cell">{{ rec.attendeeEmail ?? '—' }}</td>
+          <td class="phone-cell">{{ rec.attendeePhone ?? '—' }}</td>
+          <td class="time-cell">
+            <span class="time-badge">
+              <app-icon name="clock" [size]="13"></app-icon>
+              {{ formatTime(rec.checkInTime) }}
+            </span>
+          </td>
+          <td>
+            <span class="badge badge-success">
+              <app-icon name="check" [size]="12"></app-icon>
+              Checked In
+            </span>
+          </td>
+          <td class="checked-by-cell">
+            {{ rec.checkedBy ?? rec.checkInMethod ?? 'Self' }}
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</div>
+
+<!-- ===== QR SCANNER MODAL ===== -->
+@if (showScanner()) {
+<div class="modal-overlay">
+  <div class="scanner-modal">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        <app-icon name="qr-code" [size]="20"></app-icon>
+        QR Scanner
+      </h2>
+      <button class="modal-close" (click)="stopScanner()">
+        <app-icon name="x" [size]="18"></app-icon>
+      </button>
+    </div>
+
+    <div class="scanner-body">
+      <div class="video-wrap">
+        <video #videoEl class="scanner-video" autoplay muted playsinline></video>
+        <div class="scan-frame">
+          <div class="corner tl"></div>
+          <div class="corner tr"></div>
+          <div class="corner bl"></div>
+          <div class="corner br"></div>
+          <div class="scan-line"></div>
+        </div>
+      </div>
+
+      @if (scanResult(); as result) {
+      <div class="scan-result" [class.success]="result.success" [class.error]="!result.success">
+        @if (result.success) {
+        <div class="result-icon-wrap success">
+          <app-icon name="check-circle" [size]="24"></app-icon>
+        </div>
+        <div class="result-text">
+          <strong>{{ result.name || 'Checked In!' }}</strong>
+          <span>{{ result.message }}</span>
+        </div>
+        } @else {
+        <div class="result-icon-wrap error">
+          <app-icon name="alert-circle" [size]="24"></app-icon>
+        </div>
+        <div class="result-text">
+          <strong>Failed</strong>
+          <span>{{ result.message }}</span>
+        </div>
+        }
+      </div>
+      } @else {
+      <p class="scan-hint">
+        <app-icon name="qr-code" [size]="16"></app-icon>
+        Point camera at QR Code
+      </p>
+      }
+
+      <button class="btn btn-outline" (click)="stopScanner()">
+        <app-icon name="x" [size]="16"></app-icon>
+        Stop Scanner
+      </button>
+    </div>
+
+  </div>
+</div>
+}
+
+<!-- ===== QR GENERATE MODAL ===== -->
+@if (showQrModal()) {
+<div class="modal-overlay" (click)="closeQrModal()">
+  <div class="qr-modal" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        <app-icon name="qr-code" [size]="20"></app-icon>
+        Check-in QR Code
+      </h2>
+      <button class="modal-close" (click)="closeQrModal()">
+        <app-icon name="x" [size]="18"></app-icon>
+      </button>
+    </div>
+
+    <div class="qr-body">
+      <div class="qr-image-wrap">
+        <div class="qr-frame">
+          @if (qrDataUrl()) {
+          <img [src]="qrDataUrl()" alt="Check-in QR Code" />
+          }
+        </div>
+        <p class="qr-event-name">
+          {{ events().find(e => e.id === selectedEvent())?.title }}
+        </p>
+      </div>
+      <div class="qr-actions">
+        <button class="btn btn-primary btn-lg" (click)="downloadQR()">
+          <app-icon name="download" [size]="18"></app-icon>
+          Download QR Code
+        </button>
+        <button class="btn btn-outline" (click)="closeQrModal()">
+          Close
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+}

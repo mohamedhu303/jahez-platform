@@ -1,0 +1,101 @@
+<div class="admin-shell" [class.sidebar-collapsed]="!sidebarOpen()">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar" [class.open]="mobileOpen()">
+
+    <!-- Sidebar Header -->
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <img src="images/assets/jahez-logo.png" alt="Jahez Logo" class="logo-img" />
+        @if (sidebarOpen()) {
+          <span class="logo-tag">Admin</span>
+        }
+      </div>
+      <button class="collapse-btn" (click)="toggleSidebar()" [title]="sidebarOpen() ? 'Collapse' : 'Expand'">
+        @if (sidebarOpen()) {
+          <app-icon name="chevron-left" [size]="18"></app-icon>
+        } @else {
+          <app-icon name="chevron-right" [size]="18"></app-icon>
+        }
+      </button>
+    </div>
+
+    <!-- Nav Items -->
+    <nav class="sidebar-nav">
+      @for (item of navItems; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          class="nav-item"
+          (click)="closeMobile()"
+          [title]="!sidebarOpen() ? item.label : ''"
+        >
+          <span class="nav-icon">
+            <app-icon [name]="item.icon" [size]="20"></app-icon>
+          </span>
+          @if (sidebarOpen()) {
+            <span class="nav-label">{{ item.label }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <!-- Sidebar Footer -->
+    <div class="sidebar-footer">
+      @if (sidebarOpen()) {
+        <div class="user-info">
+          <div class="user-avatar">
+            {{ auth.getUsername()?.charAt(0)?.toUpperCase() ?? 'A' }}
+          </div>
+          <div class="user-details">
+            <span class="user-name">{{ auth.getUsername() }}</span>
+            <span class="user-role">Administrator</span>
+          </div>
+        </div>
+      }
+      <button
+        class="logout-btn"
+        (click)="logout()"
+        [title]="!sidebarOpen() ? 'Logout' : ''"
+      >
+        <app-icon name="log-out" [size]="18"></app-icon>
+        @if (sidebarOpen()) {
+          <span>Logout</span>
+        }
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- Mobile Overlay -->
+  @if (mobileOpen()) {
+    <div class="mobile-overlay" (click)="closeMobile()"></div>
+  }
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <div class="admin-main">
+
+    <!-- Top Bar -->
+    <header class="admin-topbar">
+      <button class="mobile-menu-btn" (click)="toggleMobile()" aria-label="Toggle menu">
+        <app-icon name="menu" [size]="22"></app-icon>
+      </button>
+
+      <div class="topbar-right">
+        <a href="/" target="_blank" class="view-site-btn">
+          <app-icon name="external-link" [size]="16"></app-icon>
+          View Site
+        </a>
+        <div class="topbar-avatar">
+          {{ auth.getUsername()?.charAt(0)?.toUpperCase() ?? 'A' }}
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <main class="admin-content">
+      <router-outlet />
+    </main>
+
+  </div>
+</div>

@@ -1,0 +1,72 @@
+<header class="navbar" [class.scrolled]="isScrolled()">
+  <div class="navbar-container">
+
+    <!-- Logo -->
+    <a routerLink="/" class="navbar-logo" (click)="closeMobileMenu()">
+      <img src="images/assets/jahez.eg-logo.png" alt="Jahez Logo" class="logo-img" />
+    </a>
+
+    <!-- Desktop Nav -->
+    <nav class="navbar-links">
+      @for (link of navLinks; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+        class="nav-link">
+        {{ link.label }}
+      </a>
+      }
+    </nav>
+
+    <!-- Desktop Actions -->
+    <div class="navbar-actions">
+      @if (auth.isLoggedIn()) {
+      <a routerLink="/admin" class="btn btn-outline btn-sm">
+        <app-icon name="settings" [size]="16"></app-icon>
+        Dashboard
+      </a>
+      } @else {
+      <a routerLink="/events" class="btn btn-primary btn-sm">
+        <app-icon name="zap" [size]="16"></app-icon>
+        Join an Event
+      </a>
+      }
+    </div>
+
+    <!-- Hamburger -->
+    <button class="hamburger" (click)="toggleMobileMenu()" [class.open]="isMobileMenuOpen()" aria-label="Toggle menu">
+      @if (isMobileMenuOpen()) {
+      <app-icon name="x" [size]="24"></app-icon>
+      } @else {
+      <app-icon name="menu" [size]="24"></app-icon>
+      }
+    </button>
+
+  </div>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" [class.open]="isMobileMenuOpen()">
+    <nav class="mobile-links">
+      @for (link of navLinks; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+        class="mobile-link" (click)="closeMobileMenu()">
+        {{ link.label }}
+      </a>
+      }
+      <div class="mobile-cta">
+        @if (auth.isLoggedIn()) {
+        <a routerLink="/admin" class="btn btn-outline" (click)="closeMobileMenu()">
+          <app-icon name="settings" [size]="18"></app-icon>
+          Dashboard
+        </a>
+        } @else {
+        <a routerLink="/events" class="btn btn-primary" (click)="closeMobileMenu()">
+          <app-icon name="zap" [size]="18"></app-icon>
+          Join an Event
+        </a>
+        }
+      </div>
+    </nav>
+  </div>
+
+</header>
+
+<div class="navbar-spacer"></div>

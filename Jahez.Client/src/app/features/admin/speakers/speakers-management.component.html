@@ -1,0 +1,336 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="mic" [size]="28"></app-icon>
+      Speakers Management
+    </h1>
+    <p class="page-subtitle">Add and manage event speakers.</p>
+  </div>
+  <button class="btn btn-primary" (click)="openCreate()">
+    <app-icon name="plus" [size]="16"></app-icon>
+    Add Speaker
+  </button>
+</div>
+
+<!-- ===== SPEAKERS GRID ===== -->
+@if (loading()) {
+  <div class="loading-wrap">
+    <app-loading-spinner size="md" message="Loading speakers..." />
+  </div>
+
+} @else if (speakers().length === 0) {
+  <div class="empty-state">
+    <div class="empty-icon-wrap">
+      <app-icon name="mic" [size]="40"></app-icon>
+    </div>
+    <h3>No speakers yet</h3>
+    <p>Add your first speaker to get started.</p>
+    <button class="btn btn-primary btn-sm" (click)="openCreate()">
+      <app-icon name="plus" [size]="14"></app-icon>
+      Add Speaker
+    </button>
+  </div>
+
+} @else {
+  <div class="speakers-grid">
+    @for (speaker of speakers(); track speaker.id) {
+      <div class="speaker-card">
+
+        <!-- Photo + Featured Badge -->
+        <div class="card-photo">
+          <img
+            [src]="speaker.imageUrl || 'assets/images/speaker-placeholder.jpg'"
+            [alt]="speaker.name"
+          />
+          @if (speaker.isFeatured) {
+            <div class="featured-chip">
+              <app-icon name="star" [size]="12"></app-icon>
+              Featured
+            </div>
+          }
+        </div>
+
+        <!-- Info -->
+        <div class="card-body">
+          <h3 class="speaker-name">{{ speaker.name }}</h3>
+          <p class="speaker-title">{{ speaker.title }}</p>
+          <p class="speaker-bio">
+            {{ speaker.bio.substring(0, 80) }}{{ speaker.bio.length > 80 ? '...' : '' }}
+          </p>
+
+          <!-- Social Links -->
+          <div class="social-links">
+            @if (speaker.linkedInUrl) {
+              <a
+                [href]="speaker.linkedInUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-icon linkedin"
+                title="LinkedIn"
+              >
+                <app-icon name="linkedin" [size]="14"></app-icon>
+              </a>
+            }
+            @if (speaker.behanceUrl) {
+              <a
+                [href]="speaker.behanceUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-icon behance"
+                title="Behance"
+              >
+                <app-icon name="behance" [size]="14"></app-icon>
+              </a>
+            }
+            @if (speaker.gitHubUrl) {
+              <a
+                [href]="speaker.gitHubUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-icon github"
+                title="GitHub"
+              >
+                <app-icon name="github" [size]="14"></app-icon>
+              </a>
+            }
+            @if (speaker.websiteUrl) {
+              <a
+                [href]="speaker.websiteUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-icon website"
+                title="Website"
+              >
+                <app-icon name="globe" [size]="14"></app-icon>
+              </a>
+            }
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="card-footer">
+          <button
+            class="featured-btn"
+            [class.active]="speaker.isFeatured"
+            (click)="toggleFeatured(speaker)"
+            [title]="speaker.isFeatured ? 'Remove from featured' : 'Add to featured'"
+          >
+            <app-icon name="star" [size]="14"></app-icon>
+            {{ speaker.isFeatured ? 'Featured' : 'Set Featured' }}
+          </button>
+
+          <div class="action-btns">
+            <button class="icon-btn" (click)="openEdit(speaker)" title="Edit">
+              <app-icon name="edit" [size]="16"></app-icon>
+            </button>
+            <button class="icon-btn danger" (click)="confirmDelete(speaker.id)" title="Delete">
+              <app-icon name="trash-2" [size]="16"></app-icon>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    }
+  </div>
+}
+
+<!-- ===== CREATE / EDIT MODAL ===== -->
+@if (showModal()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+
+      <div class="modal-header">
+        <h2 class="modal-title">
+          @if (modalMode() === 'create') {
+            <app-icon name="plus" [size]="18"></app-icon>
+            Add Speaker
+          } @else {
+            <app-icon name="edit" [size]="18"></app-icon>
+            Edit Speaker
+          }
+        </h2>
+        <button class="modal-close" (click)="closeModal()">
+          <app-icon name="x" [size]="18"></app-icon>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <form [formGroup]="form" (ngSubmit)="onSubmit()">
+
+          <!-- Name + Title -->
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Full Name *</label>
+              <input
+                type="text"
+                class="form-input"
+                [class.error]="isInvalid('name')"
+                formControlName="name"
+                placeholder="Ahmed Mohamed"
+              />
+              @if (isInvalid('name')) {
+                <span class="form-error">Name is required</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">Title / Role *</label>
+              <input
+                type="text"
+                class="form-input"
+                [class.error]="isInvalid('title')"
+                formControlName="title"
+                placeholder="CTO at Google"
+              />
+              @if (isInvalid('title')) {
+                <span class="form-error">Title is required</span>
+              }
+            </div>
+          </div>
+
+          <!-- Bio -->
+          <div class="form-group">
+            <label class="form-label">Bio *</label>
+            <textarea
+              class="form-input"
+              rows="4"
+              [class.error]="isInvalid('bio')"
+              formControlName="bio"
+              placeholder="Short biography..."
+            ></textarea>
+            @if (isInvalid('bio')) {
+              <span class="form-error">Bio is required</span>
+            }
+          </div>
+
+          <!-- Photo URL -->
+          <div class="form-group">
+            <label class="form-label">Photo URL</label>
+            <input
+              type="url"
+              class="form-input"
+              formControlName="imageUrl"
+              placeholder="https://..."
+            />
+            @if (form.get('imageUrl')?.value) {
+              <div class="photo-preview">
+                <img
+                  [src]="form.get('imageUrl')?.value"
+                  alt="Preview"
+                  (error)="$any($event.target).style.display='none'"
+                />
+              </div>
+            }
+          </div>
+
+          <!-- LinkedIn -->
+          <div class="form-group">
+            <label class="form-label">
+              <app-icon name="linkedin" [size]="15"></app-icon>
+              LinkedIn URL
+            </label>
+            <input
+              type="url"
+              class="form-input"
+              formControlName="linkedInUrl"
+              placeholder="https://linkedin.com/in/..."
+            />
+          </div>
+
+          <!-- Behance + GitHub -->
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">
+                <app-icon name="behance" [size]="15"></app-icon>
+                Behance URL
+              </label>
+              <input
+                type="url"
+                class="form-input"
+                formControlName="behanceUrl"
+                placeholder="https://behance.net/..."
+              />
+            </div>
+            <div class="form-group">
+              <label class="form-label">
+                <app-icon name="github" [size]="15"></app-icon>
+                GitHub URL
+              </label>
+              <input
+                type="url"
+                class="form-input"
+                formControlName="gitHubUrl"
+                placeholder="https://github.com/..."
+              />
+            </div>
+          </div>
+
+          <!-- Website -->
+          <div class="form-group">
+            <label class="form-label">
+              <app-icon name="globe" [size]="15"></app-icon>
+              Website URL
+            </label>
+            <input
+              type="url"
+              class="form-input"
+              formControlName="websiteUrl"
+              placeholder="https://yourwebsite.com"
+            />
+          </div>
+
+          <!-- Featured Toggle -->
+          <div class="form-group">
+            <label class="toggle-label">
+              <input type="checkbox" formControlName="isFeatured" />
+              <span class="toggle-switch"></span>
+              <span>Show on Homepage (Featured)</span>
+            </label>
+          </div>
+
+          <!-- Buttons -->
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" (click)="closeModal()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              @if (saving()) {
+                <app-loading-spinner size="sm" />
+                Saving...
+              } @else {
+                @if (modalMode() === 'create') {
+                  <app-icon name="plus" [size]="16"></app-icon>
+                  Add Speaker
+                } @else {
+                  <app-icon name="check" [size]="16"></app-icon>
+                  Save Changes
+                }
+              }
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===== DELETE CONFIRM ===== -->
+@if (deleteId()) {
+  <div class="modal-overlay" (click)="cancelDelete()">
+    <div class="confirm-box" (click)="$event.stopPropagation()">
+      <div class="confirm-icon-wrap">
+        <app-icon name="trash-2" [size]="36"></app-icon>
+      </div>
+      <h3>Delete Speaker?</h3>
+      <p>This will permanently remove the speaker from all events.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-outline" (click)="cancelDelete()">Cancel</button>
+        <button class="btn btn-danger" (click)="deleteSpeaker()">
+          <app-icon name="trash-2" [size]="16"></app-icon>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+}

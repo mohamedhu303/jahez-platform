@@ -1,0 +1,392 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="calendar" [size]="28"></app-icon>
+      Events Management
+    </h1>
+    <p class="page-subtitle">Create and manage all your events.</p>
+  </div>
+  <button class="btn btn-primary" (click)="openCreate()">
+    <app-icon name="plus" [size]="16"></app-icon>
+    New Event
+  </button>
+</div>
+
+<!-- TABLE CARD -->
+<div class="table-card">
+  @if (loading()) {
+  <div class="table-loading">
+    <app-loading-spinner size="md" message="Loading events..." />
+  </div>
+  } @else if (events().length === 0) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="calendar" [size]="40"></app-icon>
+    </div>
+    <p>No events yet. Create your first one!</p>
+    <button class="btn btn-primary btn-sm" (click)="openCreate()">
+      <app-icon name="plus" [size]="14"></app-icon>
+      Create Event
+    </button>
+  </div>
+  } @else {
+  <div class="table-wrapper">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th>Type</th>
+          <th>Date</th>
+          <th>Status</th>
+          <th>Registration</th>
+          <th>Meeting</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (event of events(); track event.id) {
+        <tr>
+
+          <!-- Event Info -->
+          <td>
+            <div class="event-cell">
+              <div class="event-thumb">
+                <img [src]="event.bannerImageUrl || 'assets/images/event-placeholder.jpg'" [alt]="event.title" />
+              </div>
+              <div class="event-info">
+                <span class="event-name">{{ event.title }}</span>
+                <span class="event-price">
+                  {{ event.price === 0 ? 'Free' : 'EGP ' + event.price }}
+                </span>
+              </div>
+            </div>
+          </td>
+
+          <!-- Type -->
+          <td>
+            <span class="badge" [class]="event.type === 'Online' ? 'badge-info' : 'badge-primary'">
+              <app-icon [name]="event.type === 'Online' ? 'monitor' : 'map-pin'" [size]="12"></app-icon>
+              {{ event.type }}
+            </span>
+          </td>
+
+          <!-- Date -->
+          <td class="date-cell">
+            @if (event.isMultiDay && $any(event).endDate) {
+            <div class="date-range">
+              <span>{{ event.date | date:'MMM d' }}</span>
+              <span class="date-sep">
+                <app-icon name="arrow-right" [size]="12"></app-icon>
+              </span>
+              <span>{{ $any(event).endDate | date:'MMM d' }}</span>
+            </div>
+            <span class="duration-chip">
+              {{ $any(event).durationDays || 1 }} days
+            </span>
+            } @else {
+            {{ event.date | date:'MMM d, y' }}
+            }
+          </td>
+
+          <!-- Status -->
+          <td>
+            <span class="badge" [class]="getStatusClass(event.status)">
+              {{ event.status }}
+            </span>
+          </td>
+
+          <!-- Toggle Registration -->
+          <td>
+            <button class="toggle-btn" [class.active]="event.registrationOpen" (click)="toggleRegistration(event)">
+              @if (event.registrationOpen) {
+              <app-icon name="check-circle" [size]="14"></app-icon>
+              Open
+              } @else {
+              <app-icon name="lock" [size]="14"></app-icon>
+              Closed
+              }
+            </button>
+          </td>
+
+          <!-- Toggle Meeting -->
+          <td>
+            @if (event.type === 'Online') {
+            <button class="toggle-btn" [class.active]="event.showMeeting" (click)="toggleMeeting(event)">
+              @if (event.showMeeting) {
+              <app-icon name="eye" [size]="14"></app-icon>
+              Visible
+              } @else {
+              <app-icon name="eye-off" [size]="14"></app-icon>
+              Hidden
+              }
+            </button>
+            } @else {
+            <span class="na-text">N/A</span>
+            }
+          </td>
+
+          <!-- Actions -->
+          <td>
+            <div class="action-btns">
+              <button class="icon-btn" (click)="openEdit(event)" title="Edit">
+                <app-icon name="edit" [size]="16"></app-icon>
+              </button>
+              <button class="icon-btn danger" (click)="confirmDelete(event.id)" title="Delete">
+                <app-icon name="trash-2" [size]="16"></app-icon>
+              </button>
+            </div>
+          </td>
+
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!--        CREATE / EDIT MODAL             -->
+<!-- ═══════════════════════════════════════ -->
+@if (showModal()) {
+<div class="modal-overlay" (click)="closeModal()">
+  <div class="modal-box" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        @if (modalMode() === 'create') {
+        <app-icon name="plus" [size]="18"></app-icon>
+        New Event
+        } @else {
+        <app-icon name="edit" [size]="18"></app-icon>
+        Edit Event
+        }
+      </h2>
+      <button class="modal-close" (click)="closeModal()">
+        <app-icon name="x" [size]="18"></app-icon>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <form [formGroup]="form" (ngSubmit)="onSubmit()">
+
+        <!-- Title -->
+        <div class="form-group">
+          <label class="form-label">Title *</label>
+          <input type="text" class="form-input" [class.error]="isInvalid('title')" formControlName="title"
+            placeholder="Event title" />
+          @if (isInvalid('title')) {
+          <span class="form-error">Title is required (min 5 chars)</span>
+          }
+        </div>
+
+        <!-- Description -->
+        <div class="form-group">
+          <label class="form-label">Description *</label>
+          <textarea class="form-input" rows="4" [class.error]="isInvalid('description')" formControlName="description"
+            placeholder="Event description..."></textarea>
+        </div>
+
+        <!-- Type + Status -->
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Type *</label>
+            <select class="form-select" formControlName="type">
+              <option value="Online">Online</option>
+              <option value="Offline">Offline</option>
+            </select>
+          </div>
+
+          @if (modalMode() === 'edit') {
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-select" formControlName="status">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          } @else {
+          <div class="form-group">
+            <label class="form-label">Capacity *</label>
+            <input type="number" class="form-input" min="1" formControlName="capacity" />
+          </div>
+          }
+        </div>
+
+        <!-- Multi-Day Toggle -->
+        <div class="form-group">
+          <label class="toggle-label">
+            <input type="checkbox" formControlName="isMultiDay" />
+            <span class="toggle-switch"></span>
+            <span class="toggle-text">
+              <app-icon name="calendar-range" [size]="16"></app-icon>
+              Multi-Day Event
+            </span>
+          </label>
+        </div>
+
+        <!-- Date + End Date -->
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">
+              {{ form.get('isMultiDay')?.value ? 'Start Date *' : 'Date *' }}
+            </label>
+            <input type="date" class="form-input" formControlName="date" />
+          </div>
+
+          @if (form.get('isMultiDay')?.value) {
+          <div class="form-group">
+            <label class="form-label">End Date *</label>
+            <input type="date" class="form-input" formControlName="endDate" [min]="form.get('date')?.value" />
+            @if (form.get('date')?.value && form.get('endDate')?.value) {
+            <p class="form-hint">
+              <app-icon name="calendar-range" [size]="13"></app-icon>
+              {{ calculateDays() }} day(s) event
+            </p>
+            }
+          </div>
+          } @else {
+          <div class="form-group">
+            <label class="form-label">Time *</label>
+            <input type="time" class="form-input" formControlName="time" />
+          </div>
+          }
+        </div>
+
+        <!-- Time Row for multi-day -->
+        @if (form.get('isMultiDay')?.value) {
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Start Time *</label>
+            <input type="time" class="form-input" formControlName="time" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">End Time</label>
+            <input type="time" class="form-input" formControlName="endTime" />
+          </div>
+        </div>
+        }
+
+        <!-- Location / Meeting Link -->
+        @if (form.get('type')?.value === 'Offline') {
+        <div class="form-group">
+          <label class="form-label">
+            <app-icon name="map-pin" [size]="15"></app-icon>
+            Location
+          </label>
+          <input type="text" class="form-input" formControlName="location" placeholder="Cairo, Egypt" />
+        </div>
+        } @else {
+        <div class="form-group">
+          <label class="form-label">
+            <app-icon name="link" [size]="15"></app-icon>
+            Meeting Link
+          </label>
+          <input type="url" class="form-input" formControlName="meetingLink" placeholder="https://zoom.us/j/..." />
+        </div>
+        }
+
+        <!-- Price + Capacity -->
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Price (EGP)</label>
+            <input type="number" class="form-input" min="0" formControlName="price" placeholder="0 for free" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Capacity *</label>
+            <input type="number" class="form-input" min="1" formControlName="capacity" />
+          </div>
+        </div>
+
+        <!-- Registration Deadline -->
+        <div class="form-group">
+          <label class="form-label">Registration Deadline</label>
+          <input type="date" class="form-input" formControlName="registrationDeadline" />
+        </div>
+
+        <!-- Banner Image URL -->
+        <div class="form-group">
+          <label class="form-label">Banner Image URL</label>
+          <input type="url" class="form-input" formControlName="bannerImageUrl" placeholder="https://..." />
+        </div>
+
+        <!-- Tags -->
+        <div class="form-group">
+          <label class="form-label">
+            <app-icon name="tag" [size]="15"></app-icon>
+            Tags
+          </label>
+          <input type="text" class="form-input" formControlName="tags"
+            placeholder="AI, Startup, Tech (comma separated)" />
+        </div>
+
+        <!-- Toggles -->
+        <div class="toggles-row">
+          <label class="toggle-label">
+            <input type="checkbox" formControlName="registrationOpen" />
+            <span class="toggle-switch"></span>
+            <span>Registration Open</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" formControlName="showAgenda" />
+            <span class="toggle-switch"></span>
+            <span>Show Agenda</span>
+          </label>
+          @if (form.get('type')?.value === 'Online') {
+          <label class="toggle-label">
+            <input type="checkbox" formControlName="showMeeting" />
+            <span class="toggle-switch"></span>
+            <span>Show Meeting Link</span>
+          </label>
+          }
+        </div>
+
+        <!-- Footer -->
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" (click)="closeModal()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+            <app-loading-spinner size="sm" />
+            Saving...
+            } @else {
+            @if (modalMode() === 'create') {
+            <app-icon name="plus" [size]="16"></app-icon>
+            Create Event
+            } @else {
+            <app-icon name="check" [size]="16"></app-icon>
+            Save Changes
+            }
+            }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+}
+
+<!-- DELETE CONFIRM -->
+@if (deleteId()) {
+<div class="modal-overlay" (click)="cancelDelete()">
+  <div class="confirm-box" (click)="$event.stopPropagation()">
+    <div class="confirm-icon-wrap">
+      <app-icon name="trash-2" [size]="36"></app-icon>
+    </div>
+    <h3>Delete Event?</h3>
+    <p>This action cannot be undone.</p>
+    <div class="confirm-actions">
+      <button class="btn btn-outline" (click)="cancelDelete()">Cancel</button>
+      <button class="btn btn-danger" (click)="deleteEvent()">
+        <app-icon name="trash-2" [size]="16"></app-icon>
+        Delete
+      </button>
+    </div>
+  </div>
+</div>
+}

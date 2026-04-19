@@ -1,0 +1,390 @@
+<!-- ============================================
+     JAHEZ LANDING PAGE
+     ============================================ -->
+
+<!-- ===== HERO SECTION ===== -->
+<section class="hero">
+  <!-- Animated Background -->
+  <div class="hero-bg">
+    <div class="hero-blob blob-1"></div>
+    <div class="hero-blob blob-2"></div>
+    <div class="hero-blob blob-3"></div>
+    <div class="hero-grid"></div>
+  </div>
+
+  <div class="container hero-content">
+
+    <!-- Badge -->
+    <div class="hero-badge animate-fadeIn">
+      <span class="badge-dot"></span>
+      <app-icon name="sparkles" [size]="14"></app-icon>
+      <span>Empowering the next generation</span>
+    </div>
+
+    <!-- Headline -->
+    <h1 class="hero-title animate-fadeInUp">
+      Learn. Build.
+      <span class="hero-title-highlight">
+        <span class="highlight-text">Grow</span>
+        <span class="highlight-underline"></span>
+      </span>
+      <br>
+      with Technology.
+    </h1>
+
+    <!-- Subtitle -->
+    <p class="hero-subtitle animate-fadeInUp delay-1">
+      Jahez is a startup dedicated to equipping Egyptian youth with the
+      skills, knowledge, and network to thrive in the digital age.
+      Join our events and start your journey today.
+    </p>
+
+    <!-- CTA Buttons -->
+    <div class="hero-actions animate-fadeInUp delay-2">
+      <a routerLink="/events" class="btn btn-primary btn-lg">
+        <app-icon name="zap" [size]="20"></app-icon>
+        Explore Events
+      </a>
+      <a routerLink="/speakers" class="btn btn-outline btn-lg">
+        Meet the Speakers
+      </a>
+    </div>
+
+    <!-- Social Proof -->
+    <div class="hero-social-proof animate-fadeIn delay-3">
+      <div class="avatar-stack">
+        @for (img of avatarImages; track img) {
+        <div class="avatar">
+          <img [src]="img" alt="Community member" loading="lazy" />
+        </div>
+        }
+      </div>
+      <div class="proof-text">
+        <strong>1200+ youth</strong> already joined our community
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Scroll Indicator -->
+  <div class="scroll-indicator">
+    <div class="scroll-dot"></div>
+  </div>
+</section>
+
+<!-- ===== STATS SECTION ===== -->
+<section class="stats-section">
+  <div class="container">
+    <div class="stats-grid">
+      @for (stat of stats; track stat.label) {
+      <div class="stat-card">
+        <div class="stat-icon-wrap">
+          <app-icon [name]="stat.icon" [size]="28"></app-icon>
+        </div>
+        <span class="stat-value">{{ stat.value }}</span>
+        <span class="stat-label">{{ stat.label }}</span>
+      </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ===== UPCOMING EVENTS SECTION ===== -->
+<section class="section events-section">
+  <div class="container">
+
+    <!-- Section Header -->
+    <div class="section-header">
+      <div class="section-tag">
+        <app-icon name="calendar" [size]="16"></app-icon>
+        Upcoming Events
+      </div>
+      <h2 class="section-title">Don't Miss What's Next</h2>
+      <p class="section-subtitle">
+        Workshops, talks, and hands-on sessions designed to level up your skills.
+      </p>
+    </div>
+
+    <!-- Events Grid -->
+    @if (loadingEvents()) {
+    <div class="events-grid">
+      @for (i of [1, 2, 3]; track i) {
+      <div class="skeleton-card">
+        <div class="skeleton skeleton-image"></div>
+        <div class="skeleton-body">
+          <div class="skeleton skeleton-tag"></div>
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text short"></div>
+        </div>
+      </div>
+      }
+    </div>
+    } @else if (upcomingEvents().length === 0) {
+    <div class="empty-state">
+      <div class="empty-icon">
+        <app-icon name="calendar" [size]="48"></app-icon>
+      </div>
+      <h3>No upcoming events right now</h3>
+      <p>We're cooking something exciting. Check back soon!</p>
+      <a routerLink="/events" class="btn btn-outline">
+        View All Events
+      </a>
+    </div>
+    } @else {
+    <div class="events-grid">
+      @for (event of upcomingEvents(); track event.id) {
+      <app-event-card [event]="event" />
+      }
+    </div>
+    }
+
+    <!-- View All Button -->
+    @if (upcomingEvents().length > 0) {
+    <div class="section-cta">
+      <a routerLink="/events" class="btn btn-outline btn-lg">
+        View All Events
+        <app-icon name="arrow-right" [size]="18"></app-icon>
+      </a>
+    </div>
+    }
+
+  </div>
+</section>
+
+<!-- ===== ABOUT / WHY JAHEZ SECTION ===== -->
+<section class="section why-section">
+  <div class="container">
+    <div class="why-grid">
+
+      <!-- Left: Text Content -->
+      <div class="why-content">
+        <div class="section-tag">
+          <app-icon name="sparkles" [size]="16"></app-icon>
+          Why Jahez?
+        </div>
+        <h2 class="section-title">
+          We're building the<br>
+          <span class="text-primary">bridge</span> between<br>
+          youth and technology.
+        </h2>
+        <p class="why-description">
+          We believe every young Egyptian deserves access to quality tech
+          education, real mentorship, and a community that pushes them forward.
+        </p>
+
+        <div class="why-features">
+          @for (feature of whyFeatures; track feature.title) {
+          <div class="why-feature">
+            <div class="feature-icon">
+              <app-icon [name]="feature.icon" [size]="20"></app-icon>
+            </div>
+            <div class="feature-text">
+              <h4>{{ feature.title }}</h4>
+              <p>{{ feature.description }}</p>
+            </div>
+          </div>
+          }
+        </div>
+
+        <a href="https://chat.whatsapp.com/LKLbqeiHWeWLwsyEHp0edh" target="_blank" rel="noopener noreferrer"
+          class="btn btn-primary btn-lg">
+          <app-icon name="users" [size]="20"></app-icon>
+          Join the Community
+        </a>
+      </div>
+
+      <!-- Right: Visual Card -->
+      <div class="why-visual">
+        <div class="visual-card">
+          <div class="visual-header">
+            <div class="visual-dots">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="visual-title">jahez_community.js</span>
+          </div>
+          <div class="visual-code">
+            <pre><code><span class="code-keyword">const</span> <span class="code-var">jahez</span> = &#123;
+  <span class="code-prop">mission</span>: <span class="code-string">"Empower Youth"</span>,
+  <span class="code-prop">vision</span>:  <span class="code-string">"Tech for All"</span>,
+  <span class="code-prop">impact</span>:  <span class="code-string">"500+ lives"</span>,
+
+  <span class="code-prop">join</span>: () <span class="code-keyword">=></span> &#123;
+    <span class="code-keyword">return</span> <span class="code-string">"Your journey starts here"</span>;
+  &#125;
+&#125;;
+
+<span class="code-comment">// Start your journey</span>
+<span class="code-var">jahez</span>.<span class="code-prop">join</span>();</code></pre>
+          </div>
+        </div>
+
+        <!-- Floating Badges -->
+        <div class="floating-badge badge-1">
+          <app-icon name="graduation-cap" [size]="16"></app-icon>
+          Free Workshops
+        </div>
+        <div class="floating-badge badge-2">
+          <app-icon name="users" [size]="16"></app-icon>
+          Expert Mentors
+        </div>
+        <div class="floating-badge badge-3">
+          <app-icon name="award" [size]="16"></app-icon>
+          Certificates
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ===== FEATURED SPEAKERS ===== -->
+<section class="section speakers-section">
+  <div class="container">
+
+    <div class="section-header">
+      <div class="section-tag">
+        <app-icon name="mic" [size]="16"></app-icon>
+        Featured Speakers
+      </div>
+      <h2 class="section-title">Learn from the Best</h2>
+      <p class="section-subtitle">
+        Industry experts and thought leaders sharing their knowledge with our community.
+      </p>
+    </div>
+
+    @if (loadingSpeakers()) {
+    <div class="speakers-grid">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+      <div class="speaker-skeleton">
+        <div class="skeleton skeleton-avatar"></div>
+        <div class="skeleton skeleton-name"></div>
+        <div class="skeleton skeleton-role"></div>
+      </div>
+      }
+    </div>
+    } @else if (featuredSpeakers().length === 0) {
+    <div class="empty-state">
+      <div class="empty-icon">
+        <app-icon name="mic" [size]="48"></app-icon>
+      </div>
+      <h3>Coming Soon</h3>
+      <p>Speakers announcements coming soon!</p>
+    </div>
+    } @else {
+    <div class="speakers-grid">
+      @for (speaker of featuredSpeakers(); track speaker.id) {
+      <a [routerLink]="['/speakers', speaker.id]" class="speaker-card">
+
+        <!-- Avatar -->
+        <div class="speaker-photo-wrap">
+          <img class="speaker-photo" [src]="speaker.imageUrl || 'assets/images/speaker-placeholder.jpg'"
+            [alt]="speaker.name" loading="lazy" />
+          @if (speaker.isFeatured) {
+          <div class="speaker-featured-dot"></div>
+          }
+        </div>
+
+        <!-- Info -->
+        <div class="speaker-info">
+          <h4 class="speaker-name">{{ speaker.name }}</h4>
+          <p class="speaker-title">{{ speaker.title }}</p>
+        </div>
+
+        <!-- Social Links -->
+        <div class="speaker-links">
+          @if (speaker.linkedInUrl) {
+          <span class="speaker-link-btn linkedin" (click)="openLink($event, speaker.linkedInUrl)" title="LinkedIn">
+            <app-icon name="linkedin" [size]="14"></app-icon>
+          </span>
+          }
+          @if (speaker.behanceUrl) {
+          <span class="speaker-link-btn behance" (click)="openLink($event, speaker.behanceUrl)" title="Behance">
+            <app-icon name="behance" [size]="14"></app-icon>
+          </span>
+          }
+          @if (speaker.gitHubUrl) {
+          <span class="speaker-link-btn github" (click)="openLink($event, speaker.gitHubUrl)" title="GitHub">
+            <app-icon name="github" [size]="14"></app-icon>
+          </span>
+          }
+          @if (speaker.websiteUrl) {
+          <span class="speaker-link-btn website" (click)="openLink($event, speaker.websiteUrl)" title="Website">
+            <app-icon name="globe" [size]="14"></app-icon>
+          </span>
+          }
+        </div>
+
+      </a>
+      }
+    </div>
+    }
+
+    <div class="section-cta">
+      <a routerLink="/speakers" class="btn btn-outline btn-lg">
+        View All Speakers
+        <app-icon name="arrow-right" [size]="18"></app-icon>
+      </a>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== PARTNERS SECTION ===== -->
+<section class="partners-section">
+  <div class="container">
+    <p class="partners-label">Trusted by our partners</p>
+    <div class="partners-track-wrapper">
+      <div class="partners-track">
+
+        @for (partner of partners; track partner.name) {
+        <a [href]="partner.url" target="_blank" rel="noopener noreferrer" class="partner-logo"
+          [attr.aria-label]="partner.name">
+          <img [src]="partner.logo" [alt]="partner.name" />
+        </a>
+        }
+
+        <!-- Duplicate for infinite scroll effect -->
+        @for (partner of partners; track partner.name + '_dup') {
+        <a [href]="partner.url" target="_blank" rel="noopener noreferrer" class="partner-logo"
+          [attr.aria-label]="partner.name" aria-hidden="true">
+          <img [src]="partner.logo" [alt]="partner.name" />
+        </a>
+        }
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CTA SECTION ===== -->
+<section class="cta-section">
+  <div class="container">
+    <div class="cta-card">
+
+      <div class="cta-blob cta-blob-1"></div>
+      <div class="cta-blob cta-blob-2"></div>
+
+      <div class="cta-content">
+        <h2 class="cta-title">
+          Ready to Start<br>Your Journey?
+        </h2>
+        <p class="cta-subtitle">
+          Join thousands of Egyptian youth who are building their future
+          with technology. Your next opportunity is one click away.
+        </p>
+        <div class="cta-actions">
+          <a routerLink="/events" class="btn btn-primary btn-lg">
+            <app-icon name="zap" [size]="20"></app-icon>
+            Browse Events
+          </a>
+          <a routerLink="/verify" class="btn btn-ghost btn-lg cta-verify">
+            <app-icon name="shield-check" [size]="20"></app-icon>
+            Verify Certificate
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>

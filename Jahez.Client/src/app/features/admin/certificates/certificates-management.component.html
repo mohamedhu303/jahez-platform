@@ -1,0 +1,298 @@
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <app-icon name="award" [size]="28"></app-icon>
+      Certificates
+    </h1>
+    <p class="page-subtitle">Generate and manage event certificates.</p>
+  </div>
+
+  <div class="header-actions">
+    @if (selectedEvent() && certificates().length > 0) {
+    <button class="btn btn-success" (click)="sendAllEmails()" [disabled]="sendingEmails()"
+      title="Send certificate emails to all attendees">
+      @if (sendingEmails()) {
+      <app-loading-spinner size="sm" />
+      Sending...
+      } @else {
+      <app-icon name="mail" [size]="16"></app-icon>
+      Send All Emails
+      <span class="badge-count">{{ certificates().length }}</span>
+      }
+    </button>
+    }
+
+    @if (selectedEvent()) {
+    <button class="btn btn-primary" (click)="batchGenerate()" [disabled]="generating()">
+      @if (generating()) {
+      <app-loading-spinner size="sm" />
+      Generating...
+      } @else {
+      <app-icon name="award" [size]="16"></app-icon>
+      Generate All Certificates
+      }
+    </button>
+    }
+  </div>
+</div>
+
+<!-- Daily Limit Warning -->
+@if (certificates().length > 0) {
+<div class="limit-warning">
+  <app-icon name="info" [size]="16"></app-icon>
+  <span>
+    Daily email limit: <strong>100 emails</strong>.
+    You have <strong>{{ certificates().length }}</strong> certificates.
+    @if (certificates().length > 100) {
+    <span class="warning-text">
+      <app-icon name="alert-triangle" [size]="14"></app-icon>
+      Exceeds daily limit! Send in batches.
+    </span>
+    }
+  </span>
+</div>
+}
+
+<!-- EVENT SELECTOR + SEARCH -->
+<div class="filters-row">
+  <select class="event-select" [value]="selectedEvent()" (change)="onEventChange($any($event.target).value)">
+    <option value="">— Select an event —</option>
+    @for (event of events(); track event.id) {
+    <option [value]="event.id">{{ event.title }}</option>
+    }
+  </select>
+
+  @if (selectedEvent()) {
+  <div class="search-wrap">
+    <app-icon name="search" [size]="18" class="s-icon"></app-icon>
+    <input type="text" class="search-input" placeholder="Search by name or code..." [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)" />
+  </div>
+  }
+</div>
+
+<!-- HOW IT WORKS -->
+@if (!selectedEvent()) {
+<div class="info-card">
+  <h3 class="info-card-title">
+    <app-icon name="award" [size]="20"></app-icon>
+    How Certificates Work
+  </h3>
+  <div class="steps-grid">
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="calendar" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Select an event</strong>
+        <span>Choose the event you want to generate certificates for</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="award" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Generate certificates</strong>
+        <span>Click "Generate All" to create certificates for all attendees</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="download" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Share & Download</strong>
+        <span>Attendees can download and share their certificates</span>
+      </div>
+    </div>
+    <div class="info-step">
+      <div class="step-icon">
+        <app-icon name="shield-check" [size]="22"></app-icon>
+      </div>
+      <div class="step-text">
+        <strong>Verify certificates</strong>
+        <span>Anyone can verify a certificate via the verification page</span>
+      </div>
+    </div>
+  </div>
+</div>
+}
+
+<!-- TABLE -->
+<div class="table-card">
+
+  @if (!selectedEvent()) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="award" [size]="40"></app-icon>
+    </div>
+    <p>Select an event to manage certificates.</p>
+  </div>
+
+  } @else if (loading()) {
+  <div class="table-loading">
+    <app-loading-spinner size="md" message="Loading certificates..." />
+  </div>
+
+  } @else if (filtered.length === 0) {
+  <div class="empty-table">
+    <div class="empty-icon-wrap">
+      <app-icon name="award" [size]="40"></app-icon>
+    </div>
+    <p>No certificates generated yet for this event.</p>
+    <p class="empty-sub">
+      Make sure attendees have been checked in, then click
+      "Generate All Certificates".
+    </p>
+    <button class="btn btn-primary btn-sm" (click)="batchGenerate()" [disabled]="generating()">
+      <app-icon name="award" [size]="14"></app-icon>
+      Generate Certificates
+    </button>
+  </div>
+
+  } @else {
+  <div class="table-header">
+    <span class="table-count">{{ filtered.length }} certificate(s)</span>
+
+    <!-- Legend -->
+    <div class="email-legend">
+      <span class="legend-item sent">
+        <app-icon name="check-circle" [size]="13"></app-icon>
+        Sent
+      </span>
+      <span class="legend-item failed">
+        <app-icon name="alert-circle" [size]="13"></app-icon>
+        Failed
+      </span>
+      <span class="legend-item pending">
+        <app-icon name="clock" [size]="13"></app-icon>
+        Not sent
+      </span>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Attendee</th>
+          <th>Certificate Code</th>
+          <th>Generated</th>
+          <th>Downloads</th>
+          <th>Email Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (cert of filtered; track cert.id; let i = $index) {
+        <tr [class.row-sent]="getEmailStatus(cert) === 'sent' || getEmailStatus(cert) === 'Sent'"
+          [class.row-failed]="getEmailStatus(cert) === 'failed' || getEmailStatus(cert) === 'Failed'"
+          [class.row-sending]="getEmailStatus(cert) === 'sending'">
+          <td class="num-cell">{{ i + 1 }}</td>
+
+          <td>
+            <div class="name-cell">
+              <div class="name-avatar"
+                [class.avatar-sent]="getEmailStatus(cert) === 'sent' || getEmailStatus(cert) === 'Sent'"
+                [class.avatar-failed]="getEmailStatus(cert) === 'failed' || getEmailStatus(cert) === 'Failed'">
+                {{ cert.attendeeName?.charAt(0) ?? '?' }}
+              </div>
+              <span>{{ cert.attendeeName }}</span>
+            </div>
+          </td>
+
+          <td>
+            <button class="btn btn-outline-secondary btn-sm" (click)="copyCertLink(cert.verificationCode)">
+              <app-icon name="link" [size]="13"></app-icon>
+              Copy Link
+            </button>
+          </td>
+
+          <td class="date-cell">{{ cert.generatedAt | date:'MMM d, y' }}</td>
+
+          <td class="number-cell">{{ cert.downloadCount ?? 0 }}</td>
+
+          <!-- Email Status Column -->
+          <td>
+            @switch (getEmailStatus(cert)) {
+            @case ('sent') {
+            <span class="email-status-badge status-sent">
+              <app-icon name="check-circle" [size]="13"></app-icon>
+              Sent
+            </span>
+            }
+            @case ('Sent') {
+            <span class="email-status-badge status-sent">
+              <app-icon name="check-circle" [size]="13"></app-icon>
+              Sent
+            </span>
+            }
+            @case ('failed') {
+            <span class="email-status-badge status-failed">
+              <app-icon name="alert-circle" [size]="13"></app-icon>
+              Failed
+            </span>
+            }
+            @case ('Failed') {
+            <span class="email-status-badge status-failed">
+              <app-icon name="alert-circle" [size]="13"></app-icon>
+              Failed
+            </span>
+            }
+            @case ('sending') {
+            <span class="email-status-badge status-sending">
+              <app-loading-spinner size="sm"></app-loading-spinner>
+              Sending...
+            </span>
+            }
+            @default {
+            <span class="email-status-badge status-pending">
+              <app-icon name="clock" [size]="13"></app-icon>
+              Not sent
+            </span>
+            }
+            }
+          </td>
+
+          <td>
+            <div class="action-btns">
+              <button class="icon-btn" (click)="viewCertificate(cert.verificationCode)" title="View Certificate">
+                <app-icon name="eye" [size]="16"></app-icon>
+              </button>
+
+              <button class="icon-btn" (click)="downloadCertificate(cert.id, cert.attendeeName ?? 'certificate')"
+                title="Download PDF">
+                <app-icon name="download" [size]="16"></app-icon>
+              </button>
+
+              <!-- Send Email -->
+              <button class="icon-btn"
+                [class.icon-btn-sent]="getEmailStatus(cert) === 'sent' || getEmailStatus(cert) === 'Sent'"
+                [class.icon-btn-failed]="getEmailStatus(cert) === 'failed' || getEmailStatus(cert) === 'Failed'"
+                (click)="sendEmail(cert)" [disabled]="getEmailStatus(cert) === 'sending'"
+                title="Send certificate email">
+                @if (getEmailStatus(cert) === 'sending') {
+                <app-loading-spinner size="sm"></app-loading-spinner>
+                } @else if (getEmailStatus(cert) === 'sent' || getEmailStatus(cert) === 'Sent') {
+                <app-icon name="check" [size]="16"></app-icon>
+                } @else {
+                <app-icon name="mail" [size]="16"></app-icon>
+                }
+              </button>
+
+              <button class="icon-btn" (click)="copyCertLink(cert.verificationCode)" title="Copy verification link">
+                <app-icon name="link" [size]="16"></app-icon>
+              </button>
+            </div>
+          </td>
+
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</div>
