@@ -1,0 +1,6 @@
+@Jahez.API_HostAddress = http://localhost:5286
+
+GET {{Jahez.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
