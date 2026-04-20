@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://jahez-eg.runasp.net/api',  // عدّل الـ port حسب الباك عندك
+  apiUrl: 'https://jahez-eg.runasp.net/api',  
   appName: 'Jahez',
-  appUrl: 'http://localhost:4200'
+  appUrl: 'http://jahez-eg.runasp.net'
 };
