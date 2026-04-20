@@ -58,7 +58,7 @@ export class LandingComponent implements OnInit {
     { name: 'ALX', logo: 'images/partners/alx.jpg', url: '#' },
     { name: 'Educuality', logo: 'images/partners/educuality.png', url: '#' },
     { name: 'UNESCO', logo: 'images/partners/unesco.png', url: '#' },
-    { name: 'Enactus', logo: 'images/partners/enactus.png', url: '#' },
+    // { name: 'Enactus', logo: 'images/partners/enactus.png', url: '#' },
   ];
 
   ngOnInit() {
