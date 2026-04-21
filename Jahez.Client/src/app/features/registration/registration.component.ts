@@ -191,6 +191,16 @@ export class RegistrationComponent implements OnInit {
   }
 
   onSubmit() {
+    console.log('Form valid:', this.form.valid);
+    console.log('Form errors:', this.form.errors);
+    console.log('Form value:', this.form.value);
+    
+    Object.keys(this.form.controls).forEach(key => {
+      const control = this.form.get(key);
+      if (control?.invalid) {
+        console.log(`Field "${key}" is invalid:`, control.errors);
+      }
+    });
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
