@@ -150,7 +150,7 @@ export class RegistrationComponent implements OnInit {
           this.loadAgenda();
         }
 
-        if (ev.type === 'Online') {
+        if (ev.type === 'Online' && ev.showAgenda) {
           this.form.get('sessionSelected')?.setValidators(Validators.required);
           this.form.get('sessionSelected')?.updateValueAndValidity();
         }
