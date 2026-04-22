@@ -430,6 +430,7 @@ textarea.form-input {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+   pointer-events: none !important;
 }
 
 .toast {
@@ -446,4 +447,20 @@ textarea.form-input {
   &.toast-error { border-color: var(--error); }
   &.toast-warning { border-color: var(--warning); }
   &.toast-info { border-color: var(--info); }
+}
+
+app-toast {
+  pointer-events: none;
+}
+
+app-toast .toast,
+app-toast .toast-item,
+app-toast button,
+app-toast a {
+  pointer-events: auto;
+}
+
+.toast,
+.toast-item {
+  pointer-events: auto !important;
 }
