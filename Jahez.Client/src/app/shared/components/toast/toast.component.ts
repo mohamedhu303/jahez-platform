@@ -49,34 +49,36 @@ import { IconComponent } from '../icon/icon.component';
     </div>
   `,
   styles: [`
-    .toast-container {
-      position: fixed;
-      top: 1.5rem;
-      right: 1.5rem;
-      z-index: 10000;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      max-width: 420px;
-      width: calc(100% - 3rem);
-    }
-
-    .toast {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 1rem 1.25rem;
-      border-radius: var(--radius-lg);
-      background: white;
-      box-shadow: var(--shadow-xl);
-      border-left: 4px solid;
-      animation: slideIn 0.3s ease;
-
-      &.toast-success { border-color: var(--success); }
-      &.toast-error   { border-color: var(--error); }
-      &.toast-warning { border-color: var(--warning); }
-      &.toast-info    { border-color: var(--info); }
-    }
+  .toast-container {
+    position: fixed;
+    top: 1.5rem;
+    right: 1.5rem;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 420px;
+    width: calc(100% - 3rem);
+    pointer-events: none;
+  }
+  
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-lg);
+    background: white;
+    box-shadow: var(--shadow-xl);
+    border-left: 4px solid;
+    animation: slideIn 0.3s ease;
+    pointer-events: auto;
+  
+    &.toast-success { border-color: var(--success); }
+    &.toast-error   { border-color: var(--error); }
+    &.toast-warning { border-color: var(--warning); }
+    &.toast-info    { border-color: var(--info); }
+  }
 
     .toast-icon {
       flex-shrink: 0;
@@ -98,21 +100,22 @@ import { IconComponent } from '../icon/icon.component';
       line-height: 1.4;
     }
 
-    .toast-close {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--text-muted);
-      padding: 0;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: color 0.2s ease;
-      border-radius: var(--radius-sm);
-
-      &:hover { color: var(--text-primary); }
-    }
+  .toast-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    padding: 0;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease;
+    border-radius: var(--radius-sm);
+    pointer-events: auto;
+  
+    &:hover { color: var(--text-primary); }
+  }
 
     @keyframes slideIn {
       from {
