@@ -144,7 +144,7 @@ export class ApiService {
   }
 
   getEventRegistrations(eventId: string): Observable<any[]> {
-    return this.http.get(`${this.baseUrl}/registrations/event/${eventId}`).pipe(
+    return this.http.get(`${this.baseUrl}/registrations/event/${eventId}?pageSize=10000`).pipe(
       map((res: any) => {
         // Handle: { data: { items: [...] } }
         if (res?.data?.items) return res.data.items;
