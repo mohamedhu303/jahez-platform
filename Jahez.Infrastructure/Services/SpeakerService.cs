@@ -4,170 +4,145 @@ using Jahez.Application.Interfaces.Services;
 using Jahez.Domain.Entities;
 using Jahez.Infrastructure.Configuration;
 using Jahez.Infrastructure.Mappers;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Jahez.Infrastructure.Services;
 
-/// <summary>
-/// Speaker service implementation
-/// Handles speaker management operations
-/// </summary>
 public class SpeakerService : ISpeakerService
 {
     private readonly IGoogleSheetsService _sheetsService;
     private readonly GoogleSheetsConfig _config;
     private readonly string _sheetName;
+    private readonly IMemoryCache _cache;
+
+    private const string CacheKey = "all_speakers_rows";
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     public SpeakerService(
         IGoogleSheetsService sheetsService,
-        IOptions<GoogleSheetsConfig> config)
+        IOptions<GoogleSheetsConfig> config,
+        IMemoryCache cache)
     {
         _sheetsService = sheetsService;
         _config = config.Value;
         _sheetName = _config.Sheets.Speakers;
+        _cache = cache;
     }
 
-    /// <summary>
-    /// Get all active speakers
-    /// </summary>
+    private async Task<IList<IList<object>>> GetCachedRowsAsync()
+    {
+        if (!_cache.TryGetValue(CacheKey, out IList<IList<object>>? rows) || rows == null)
+        {
+            rows = (await _sheetsService.ReadSheetAsync(_sheetName))
+                .Select(r => (IList<object>)r.ToList<object>())
+                .ToList<IList<object>>();
+            _cache.Set(CacheKey, rows, CacheDuration);
+        }
+        return rows;
+    }
+
+    private void InvalidateCache()
+    {
+        _cache.Remove(CacheKey);
+    }
+
     public async Task<ApiResponse<List<SpeakerDto>>> GetAllSpeakersAsync()
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var speakers = dataRows
-                .Select(SpeakerMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var speakers = rows.Skip(1)
+                .Select(r => SpeakerMapper.FromSheetRow(r.ToList()))
                 .Where(s => s.IsActive)
                 .OrderBy(s => s.DisplayOrder)
                 .ThenBy(s => s.Name)
                 .ToList();
 
-            var dtos = speakers.Select(MapToDto).ToList();
-
             return ApiResponse<List<SpeakerDto>>.SuccessResponse(
-                dtos,
-                "Speakers retrieved successfully"
-            );
+                speakers.Select(MapToDto).ToList(),
+                "Speakers retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<List<SpeakerDto>>.ErrorResponse(
-                $"Error retrieving speakers: {ex.Message}",
-                500
-            );
+                $"Error retrieving speakers: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get featured speakers (for homepage)
-    /// </summary>
     public async Task<ApiResponse<List<SpeakerDto>>> GetFeaturedSpeakersAsync()
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var speakers = dataRows
-                .Select(SpeakerMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var speakers = rows.Skip(1)
+                .Select(r => SpeakerMapper.FromSheetRow(r.ToList()))
                 .Where(s => s.IsActive && s.IsFeatured)
                 .OrderBy(s => s.DisplayOrder)
                 .ToList();
 
-            var dtos = speakers.Select(MapToDto).ToList();
-
             return ApiResponse<List<SpeakerDto>>.SuccessResponse(
-                dtos,
-                "Featured speakers retrieved successfully"
-            );
+                speakers.Select(MapToDto).ToList(),
+                "Featured speakers retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<List<SpeakerDto>>.ErrorResponse(
-                $"Error retrieving featured speakers: {ex.Message}",
-                500
-            );
+                $"Error retrieving featured speakers: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get speaker by ID
-    /// </summary>
     public async Task<ApiResponse<SpeakerDto>> GetSpeakerByIdAsync(string speakerId)
     {
         try
         {
-            var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
+            var rows = await GetCachedRowsAsync();
+            var row = rows.Skip(1)
+                .FirstOrDefault(r => r.Count > 0 && r[0]?.ToString() == speakerId);
 
-            if (rowIndex == -1)
-            {
+            if (row == null)
                 return ApiResponse<SpeakerDto>.ErrorResponse("Speaker not found", 404);
-            }
 
-            var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
-            var speaker = SpeakerMapper.FromSheetRow(row!);
-            var dto = MapToDto(speaker);
-
+            var speaker = SpeakerMapper.FromSheetRow(row.ToList());
             return ApiResponse<SpeakerDto>.SuccessResponse(
-                dto,
-                "Speaker retrieved successfully"
-            );
+                MapToDto(speaker), "Speaker retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<SpeakerDto>.ErrorResponse(
-                $"Error retrieving speaker: {ex.Message}",
-                500
-            );
+                $"Error retrieving speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get speakers for specific event
-    /// </summary>
     public async Task<ApiResponse<List<SpeakerDto>>> GetEventSpeakersAsync(string eventId)
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var speakers = dataRows
-                .Select(SpeakerMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var speakers = rows.Skip(1)
+                .Select(r => SpeakerMapper.FromSheetRow(r.ToList()))
                 .Where(s => s.IsActive)
+                .Where(s =>
+                {
+                    var eventIds = JsonSerializer.Deserialize<List<string>>(s.EventIdsJson)
+                        ?? new List<string>();
+                    return eventIds.Contains(eventId);
+                })
+                .OrderBy(s => s.DisplayOrder)
                 .ToList();
 
-            // Filter speakers who have this eventId in their EventIdsJson
-            var eventSpeakers = speakers.Where(s =>
-            {
-                var eventIds = JsonSerializer.Deserialize<List<string>>(s.EventIdsJson) ?? new List<string>();
-                return eventIds.Contains(eventId);
-            })
-            .OrderBy(s => s.DisplayOrder)
-            .ToList();
-
-            var dtos = eventSpeakers.Select(MapToDto).ToList();
-
             return ApiResponse<List<SpeakerDto>>.SuccessResponse(
-                dtos,
-                "Event speakers retrieved successfully"
-            );
+                speakers.Select(MapToDto).ToList(),
+                "Event speakers retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<List<SpeakerDto>>.ErrorResponse(
-                $"Error retrieving event speakers: {ex.Message}",
-                500
-            );
+                $"Error retrieving event speakers: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Create new speaker (admin only)
-    /// </summary>
     public async Task<ApiResponse<SpeakerDto>> CreateSpeakerAsync(CreateSpeakerRequest request)
     {
         try
@@ -194,49 +169,31 @@ public class SpeakerService : ISpeakerService
             var success = await _sheetsService.AppendRowAsync(_sheetName, row);
 
             if (!success)
-            {
-                return ApiResponse<SpeakerDto>.ErrorResponse(
-                    "Failed to create speaker",
-                    500
-                );
-            }
+                return ApiResponse<SpeakerDto>.ErrorResponse("Failed to create speaker", 500);
 
-            var dto = MapToDto(speaker);
-
+            InvalidateCache();
             return ApiResponse<SpeakerDto>.SuccessResponse(
-                dto,
-                "Speaker created successfully"
-            );
+                MapToDto(speaker), "Speaker created successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<SpeakerDto>.ErrorResponse(
-                $"Error creating speaker: {ex.Message}",
-                500
-            );
+                $"Error creating speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Update speaker (admin only)
-    /// </summary>
     public async Task<ApiResponse<SpeakerDto>> UpdateSpeakerAsync(
-        string speakerId,
-        CreateSpeakerRequest request)
+        string speakerId, CreateSpeakerRequest request)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
-
             if (rowIndex == -1)
-            {
                 return ApiResponse<SpeakerDto>.ErrorResponse("Speaker not found", 404);
-            }
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var speaker = SpeakerMapper.FromSheetRow(row!);
 
-            // Update fields
             speaker.Name = request.Name;
             speaker.Title = request.Title;
             speaker.Bio = request.Bio;
@@ -253,73 +210,46 @@ public class SpeakerService : ISpeakerService
             var updatedRow = SpeakerMapper.ToSheetRow(speaker);
             await _sheetsService.UpdateRowAsync(_sheetName, rowIndex, updatedRow);
 
-            var dto = MapToDto(speaker);
-
+            InvalidateCache();
             return ApiResponse<SpeakerDto>.SuccessResponse(
-                dto,
-                "Speaker updated successfully"
-            );
+                MapToDto(speaker), "Speaker updated successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<SpeakerDto>.ErrorResponse(
-                $"Error updating speaker: {ex.Message}",
-                500
-            );
+                $"Error updating speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Delete speaker (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> DeleteSpeakerAsync(string speakerId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
-
             if (rowIndex == -1)
-            {
                 return ApiResponse<bool>.ErrorResponse("Speaker not found", 404);
-            }
 
             var success = await _sheetsService.DeleteRowAsync(_sheetName, rowIndex);
-
             if (!success)
-            {
-                return ApiResponse<bool>.ErrorResponse(
-                    "Failed to delete speaker",
-                    500
-                );
-            }
+                return ApiResponse<bool>.ErrorResponse("Failed to delete speaker", 500);
 
-            return ApiResponse<bool>.SuccessResponse(
-                true,
-                "Speaker deleted successfully"
-            );
+            InvalidateCache();
+            return ApiResponse<bool>.SuccessResponse(true, "Speaker deleted successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error deleting speaker: {ex.Message}",
-                500
-            );
+                $"Error deleting speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Toggle featured status (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> ToggleFeaturedAsync(string speakerId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
-
             if (rowIndex == -1)
-            {
                 return ApiResponse<bool>.ErrorResponse("Speaker not found", 404);
-            }
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var speaker = SpeakerMapper.FromSheetRow(row!);
@@ -330,40 +260,32 @@ public class SpeakerService : ISpeakerService
             var updatedRow = SpeakerMapper.ToSheetRow(speaker);
             await _sheetsService.UpdateRowAsync(_sheetName, rowIndex, updatedRow);
 
+            InvalidateCache();
             return ApiResponse<bool>.SuccessResponse(
                 true,
-                $"Speaker {(speaker.IsFeatured ? "featured" : "unfeatured")} successfully"
-            );
+                $"Speaker {(speaker.IsFeatured ? "featured" : "unfeatured")} successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error toggling featured: {ex.Message}",
-                500
-            );
+                $"Error toggling featured: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Assign speaker to event (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> AssignToEventAsync(string speakerId, string eventId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
-
             if (rowIndex == -1)
-            {
                 return ApiResponse<bool>.ErrorResponse("Speaker not found", 404);
-            }
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var speaker = SpeakerMapper.FromSheetRow(row!);
 
-            var eventIds = JsonSerializer.Deserialize<List<string>>(speaker.EventIdsJson) ?? new List<string>();
+            var eventIds = JsonSerializer.Deserialize<List<string>>(speaker.EventIdsJson)
+                ?? new List<string>();
 
-            // Add if not already assigned
             if (!eventIds.Contains(eventId))
             {
                 eventIds.Add(eventId);
@@ -372,42 +294,33 @@ public class SpeakerService : ISpeakerService
 
                 var updatedRow = SpeakerMapper.ToSheetRow(speaker);
                 await _sheetsService.UpdateRowAsync(_sheetName, rowIndex, updatedRow);
+                InvalidateCache();
             }
 
             return ApiResponse<bool>.SuccessResponse(
-                true,
-                "Speaker assigned to event successfully"
-            );
+                true, "Speaker assigned to event successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error assigning speaker: {ex.Message}",
-                500
-            );
+                $"Error assigning speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Remove speaker from event (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> RemoveFromEventAsync(string speakerId, string eventId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, speakerId);
-
             if (rowIndex == -1)
-            {
                 return ApiResponse<bool>.ErrorResponse("Speaker not found", 404);
-            }
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var speaker = SpeakerMapper.FromSheetRow(row!);
 
-            var eventIds = JsonSerializer.Deserialize<List<string>>(speaker.EventIdsJson) ?? new List<string>();
+            var eventIds = JsonSerializer.Deserialize<List<string>>(speaker.EventIdsJson)
+                ?? new List<string>();
 
-            // Remove if assigned
             if (eventIds.Contains(eventId))
             {
                 eventIds.Remove(eventId);
@@ -416,28 +329,23 @@ public class SpeakerService : ISpeakerService
 
                 var updatedRow = SpeakerMapper.ToSheetRow(speaker);
                 await _sheetsService.UpdateRowAsync(_sheetName, rowIndex, updatedRow);
+                InvalidateCache();
             }
 
             return ApiResponse<bool>.SuccessResponse(
-                true,
-                "Speaker removed from event successfully"
-            );
+                true, "Speaker removed from event successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error removing speaker: {ex.Message}",
-                500
-            );
+                $"Error removing speaker: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Map Speaker entity to DTO
-    /// </summary>
     private SpeakerDto MapToDto(Speaker entity)
     {
-        var eventIds = JsonSerializer.Deserialize<List<string>>(entity.EventIdsJson) ?? new List<string>();
+        var eventIds = JsonSerializer.Deserialize<List<string>>(entity.EventIdsJson)
+            ?? new List<string>();
 
         return new SpeakerDto
         {

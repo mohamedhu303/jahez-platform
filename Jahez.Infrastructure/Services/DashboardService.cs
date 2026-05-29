@@ -4,70 +4,63 @@ using Jahez.Application.Interfaces.Services;
 using Jahez.Domain.Enums;
 using Jahez.Infrastructure.Configuration;
 using Jahez.Infrastructure.Mappers;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Jahez.Infrastructure.Services;
 
-/// <summary>
-/// Dashboard service implementation
-/// Provides analytics and statistics for admin dashboard
-/// </summary>
 public class DashboardService : IDashboardService
 {
     private readonly IGoogleSheetsService _sheetsService;
     private readonly GoogleSheetsConfig _config;
+    private readonly IMemoryCache _cache;
+
+    private const string CacheKey = "dashboard_stats";
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     public DashboardService(
         IGoogleSheetsService sheetsService,
-        IOptions<GoogleSheetsConfig> config)
+        IOptions<GoogleSheetsConfig> config,
+        IMemoryCache cache)
     {
         _sheetsService = sheetsService;
         _config = config.Value;
+        _cache = cache;
     }
 
-    /// <summary>
-    /// Get comprehensive dashboard statistics
-    /// </summary>
     public async Task<ApiResponse<DashboardStatsDto>> GetDashboardStatsAsync()
     {
         try
         {
+            if (_cache.TryGetValue(CacheKey, out DashboardStatsDto? cachedStats) && cachedStats != null)
+            {
+                return ApiResponse<DashboardStatsDto>.SuccessResponse(
+                    cachedStats, "Dashboard statistics retrieved successfully");
+            }
+
             var stats = new DashboardStatsDto();
 
-            // Get Events Statistics
             await CalculateEventStatsAsync(stats);
-
-            // Get Registration Statistics
             await CalculateRegistrationStatsAsync(stats);
-
-            // Get Speaker Statistics
             await CalculateSpeakerStatsAsync(stats);
-
-            // Get Attendance Statistics
             await CalculateAttendanceStatsAsync(stats);
 
+            _cache.Set(CacheKey, stats, CacheDuration);
+
             return ApiResponse<DashboardStatsDto>.SuccessResponse(
-                stats,
-                "Dashboard statistics retrieved successfully"
-            );
+                stats, "Dashboard statistics retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<DashboardStatsDto>.ErrorResponse(
-                $"Error retrieving dashboard stats: {ex.Message}",
-                500
-            );
+                $"Error retrieving dashboard stats: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Calculate event statistics
-    /// </summary>
     private async Task CalculateEventStatsAsync(DashboardStatsDto stats)
     {
         var rows = await _sheetsService.ReadSheetAsync(_config.Sheets.Events);
         var dataRows = rows.Skip(1).ToList();
-
         if (!dataRows.Any()) return;
 
         var events = dataRows.Select(EventMapper.FromSheetRow).ToList();
@@ -83,14 +76,10 @@ public class DashboardService : IDashboardService
         stats.OfflineEvents = events.Count(e => e.Type == EventType.Offline);
     }
 
-    /// <summary>
-    /// Calculate registration statistics
-    /// </summary>
     private async Task CalculateRegistrationStatsAsync(DashboardStatsDto stats)
     {
         var rows = await _sheetsService.ReadSheetAsync(_config.Sheets.Registrations);
         var dataRows = rows.Skip(1).ToList();
-
         if (!dataRows.Any()) return;
 
         var registrations = dataRows.Select(RegistrationMapper.FromSheetRow).ToList();
@@ -102,33 +91,21 @@ public class DashboardService : IDashboardService
         stats.PendingRegistrations = registrations.Count(r =>
             r.Status == RegistrationStatus.Pending);
         stats.PaidRegistrations = registrations.Count(r => r.IsPaid);
+        stats.TotalRevenue = 0;
 
-        // Calculate revenue (assuming event prices are stored)
-        stats.TotalRevenue = registrations
-            .Where(r => r.IsPaid)
-            .Count() * 0; // TODO: Get actual event prices
-
-        // Recent activity
         var today = DateTime.UtcNow.Date;
-        var thisWeek = today.AddDays(-7);
-        var thisMonth = today.AddMonths(-1);
-
         stats.RegistrationsToday = registrations.Count(r =>
             r.RegistrationTime.Date == today);
         stats.RegistrationsThisWeek = registrations.Count(r =>
-            r.RegistrationTime >= thisWeek);
+            r.RegistrationTime >= today.AddDays(-7));
         stats.RegistrationsThisMonth = registrations.Count(r =>
-            r.RegistrationTime >= thisMonth);
+            r.RegistrationTime >= today.AddMonths(-1));
     }
 
-    /// <summary>
-    /// Calculate speaker statistics
-    /// </summary>
     private async Task CalculateSpeakerStatsAsync(DashboardStatsDto stats)
     {
         var rows = await _sheetsService.ReadSheetAsync(_config.Sheets.Speakers);
         var dataRows = rows.Skip(1).ToList();
-
         if (!dataRows.Any()) return;
 
         var speakers = dataRows.Select(SpeakerMapper.FromSheetRow).ToList();
@@ -137,9 +114,6 @@ public class DashboardService : IDashboardService
         stats.FeaturedSpeakers = speakers.Count(s => s.IsActive && s.IsFeatured);
     }
 
-    /// <summary>
-    /// Calculate attendance statistics
-    /// </summary>
     private async Task CalculateAttendanceStatsAsync(DashboardStatsDto stats)
     {
         try
@@ -155,10 +129,8 @@ public class DashboardService : IDashboardService
             }
 
             var attendances = dataRows.Select(AttendanceMapper.FromSheetRow).ToList();
-
             stats.TotalAttendees = attendances.Count(a => a.IsValid);
 
-            // Calculate average attendance rate
             if (stats.TotalRegistrations > 0)
             {
                 stats.AverageAttendanceRate =
@@ -167,7 +139,6 @@ public class DashboardService : IDashboardService
         }
         catch
         {
-            // Attendance sheet might not exist yet
             stats.TotalAttendees = 0;
             stats.AverageAttendanceRate = 0;
         }

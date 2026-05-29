@@ -5,143 +5,121 @@ using Jahez.Domain.Entities;
 using Jahez.Domain.Enums;
 using Jahez.Infrastructure.Configuration;
 using Jahez.Infrastructure.Mappers;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Jahez.Infrastructure.Services;
 
-/// <summary>
-/// Agenda service implementation
-/// Handles event agenda/schedule operations
-/// </summary>
 public class AgendaService : IAgendaService
 {
     private readonly IGoogleSheetsService _sheetsService;
     private readonly GoogleSheetsConfig _config;
     private readonly string _sheetName;
+    private readonly IMemoryCache _cache;
+
+    private const string CacheKey = "all_agenda_rows";
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     public AgendaService(
         IGoogleSheetsService sheetsService,
-        IOptions<GoogleSheetsConfig> config)
+        IOptions<GoogleSheetsConfig> config,
+        IMemoryCache cache)
     {
         _sheetsService = sheetsService;
         _config = config.Value;
-        _sheetName = "Agenda"; // Add to config if needed
+        _sheetName = "Agenda";
+        _cache = cache;
     }
 
-    /// <summary>
-    /// Get all agenda items for event (grouped by day)
-    /// </summary>
+    private async Task<IList<IList<object>>> GetCachedRowsAsync()
+    {
+        if (!_cache.TryGetValue(CacheKey, out IList<IList<object>>? rows) || rows == null)
+        {
+            rows = (await _sheetsService.ReadSheetAsync(_sheetName))
+                .Select(r => (IList<object>)r.ToList<object>())
+                .ToList<IList<object>>();
+            _cache.Set(CacheKey, rows, CacheDuration);
+        }
+        return rows;
+    }
+
+    private void InvalidateCache()
+    {
+        _cache.Remove(CacheKey);
+    }
+
     public async Task<ApiResponse<Dictionary<int, List<AgendaItemDto>>>> GetEventAgendaAsync(
         string eventId)
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var agendaItems = dataRows
-                .Select(AgendaItemMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var agendaItems = rows.Skip(1)
+                .Select(r => AgendaItemMapper.FromSheetRow(r.ToList()))
                 .Where(a => a.EventId == eventId && a.IsVisible)
                 .OrderBy(a => a.DayNumber)
                 .ThenBy(a => a.DisplayOrder)
                 .ToList();
 
-            // Group by day
             var groupedByDay = agendaItems
                 .GroupBy(a => a.DayNumber)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Select(MapToDto).ToList()
-                );
+                .ToDictionary(g => g.Key, g => g.Select(MapToDto).ToList());
 
             return ApiResponse<Dictionary<int, List<AgendaItemDto>>>.SuccessResponse(
-                groupedByDay,
-                "Event agenda retrieved successfully"
-            );
+                groupedByDay, "Event agenda retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<Dictionary<int, List<AgendaItemDto>>>.ErrorResponse(
-                $"Error retrieving agenda: {ex.Message}",
-                500
-            );
+                $"Error retrieving agenda: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get agenda items for specific day
-    /// </summary>
     public async Task<ApiResponse<List<AgendaItemDto>>> GetAgendaByDayAsync(
-        string eventId,
-        int dayNumber)
+        string eventId, int dayNumber)
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var agendaItems = dataRows
-                .Select(AgendaItemMapper.FromSheetRow)
-                .Where(a => a.EventId == eventId &&
-                           a.DayNumber == dayNumber &&
-                           a.IsVisible)
+            var rows = await GetCachedRowsAsync();
+            var agendaItems = rows.Skip(1)
+                .Select(r => AgendaItemMapper.FromSheetRow(r.ToList()))
+                .Where(a => a.EventId == eventId && a.DayNumber == dayNumber && a.IsVisible)
                 .OrderBy(a => a.DisplayOrder)
                 .ToList();
 
-            var dtos = agendaItems.Select(MapToDto).ToList();
-
             return ApiResponse<List<AgendaItemDto>>.SuccessResponse(
-                dtos,
-                $"Agenda for day {dayNumber} retrieved successfully"
-            );
+                agendaItems.Select(MapToDto).ToList(),
+                $"Agenda for day {dayNumber} retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<List<AgendaItemDto>>.ErrorResponse(
-                $"Error retrieving agenda: {ex.Message}",
-                500
-            );
+                $"Error retrieving agenda: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get agenda item by ID
-    /// </summary>
     public async Task<ApiResponse<AgendaItemDto>> GetAgendaItemByIdAsync(string agendaItemId)
     {
         try
         {
-            var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, agendaItemId);
+            var rows = await GetCachedRowsAsync();
+            var row = rows.Skip(1)
+                .FirstOrDefault(r => r.Count > 0 && r[0]?.ToString() == agendaItemId);
 
-            if (rowIndex == -1)
-            {
-                return ApiResponse<AgendaItemDto>.ErrorResponse(
-                    "Agenda item not found",
-                    404
-                );
-            }
+            if (row == null)
+                return ApiResponse<AgendaItemDto>.ErrorResponse("Agenda item not found", 404);
 
-            var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
-            var agendaItem = AgendaItemMapper.FromSheetRow(row!);
-            var dto = MapToDto(agendaItem);
-
+            var agendaItem = AgendaItemMapper.FromSheetRow(row.ToList());
             return ApiResponse<AgendaItemDto>.SuccessResponse(
-                dto,
-                "Agenda item retrieved successfully"
-            );
+                MapToDto(agendaItem), "Agenda item retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<AgendaItemDto>.ErrorResponse(
-                $"Error retrieving agenda item: {ex.Message}",
-                500
-            );
+                $"Error retrieving agenda item: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Create agenda item (admin only)
-    /// </summary>
     public async Task<ApiResponse<AgendaItemDto>> CreateAgendaItemAsync(
         CreateAgendaItemRequest request)
     {
@@ -170,59 +148,37 @@ public class AgendaService : IAgendaService
                 CreatedAt = DateTime.UtcNow
             };
 
-            // Set speaker IDs
             agendaItem.SetSpeakerIds(request.SpeakerIds);
 
             var row = AgendaItemMapper.ToSheetRow(agendaItem);
             var success = await _sheetsService.AppendRowAsync(_sheetName, row);
 
             if (!success)
-            {
-                return ApiResponse<AgendaItemDto>.ErrorResponse(
-                    "Failed to create agenda item",
-                    500
-                );
-            }
+                return ApiResponse<AgendaItemDto>.ErrorResponse("Failed to create agenda item", 500);
 
-            var dto = MapToDto(agendaItem);
-
+            InvalidateCache();
             return ApiResponse<AgendaItemDto>.SuccessResponse(
-                dto,
-                "Agenda item created successfully"
-            );
+                MapToDto(agendaItem), "Agenda item created successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<AgendaItemDto>.ErrorResponse(
-                $"Error creating agenda item: {ex.Message}",
-                500
-            );
+                $"Error creating agenda item: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Update agenda item (admin only)
-    /// </summary>
     public async Task<ApiResponse<AgendaItemDto>> UpdateAgendaItemAsync(
-        string agendaItemId,
-        CreateAgendaItemRequest request)
+        string agendaItemId, CreateAgendaItemRequest request)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, agendaItemId);
-
             if (rowIndex == -1)
-            {
-                return ApiResponse<AgendaItemDto>.ErrorResponse(
-                    "Agenda item not found",
-                    404
-                );
-            }
+                return ApiResponse<AgendaItemDto>.ErrorResponse("Agenda item not found", 404);
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var agendaItem = AgendaItemMapper.FromSheetRow(row!);
 
-            // Update fields
             agendaItem.Type = (ActivityType)request.Type;
             agendaItem.Title = request.Title;
             agendaItem.Description = request.Description;
@@ -240,137 +196,88 @@ public class AgendaService : IAgendaService
             agendaItem.RequiresRegistration = request.RequiresRegistration;
             agendaItem.Notes = request.Notes;
             agendaItem.UpdatedAt = DateTime.UtcNow;
-
             agendaItem.SetSpeakerIds(request.SpeakerIds);
 
             var updatedRow = AgendaItemMapper.ToSheetRow(agendaItem);
             await _sheetsService.UpdateRowAsync(_sheetName, rowIndex, updatedRow);
 
-            var dto = MapToDto(agendaItem);
-
+            InvalidateCache();
             return ApiResponse<AgendaItemDto>.SuccessResponse(
-                dto,
-                "Agenda item updated successfully"
-            );
+                MapToDto(agendaItem), "Agenda item updated successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<AgendaItemDto>.ErrorResponse(
-                $"Error updating agenda item: {ex.Message}",
-                500
-            );
+                $"Error updating agenda item: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Delete agenda item (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> DeleteAgendaItemAsync(string agendaItemId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, agendaItemId);
-
             if (rowIndex == -1)
-            {
-                return ApiResponse<bool>.ErrorResponse(
-                    "Agenda item not found",
-                    404
-                );
-            }
+                return ApiResponse<bool>.ErrorResponse("Agenda item not found", 404);
 
             var success = await _sheetsService.DeleteRowAsync(_sheetName, rowIndex);
-
             if (!success)
-            {
-                return ApiResponse<bool>.ErrorResponse(
-                    "Failed to delete agenda item",
-                    500
-                );
-            }
+                return ApiResponse<bool>.ErrorResponse("Failed to delete agenda item", 500);
 
-            return ApiResponse<bool>.SuccessResponse(
-                true,
-                "Agenda item deleted successfully"
-            );
+            InvalidateCache();
+            return ApiResponse<bool>.SuccessResponse(true, "Agenda item deleted successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error deleting agenda item: {ex.Message}",
-                500
-            );
+                $"Error deleting agenda item: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Reorder agenda items (admin only)
-    /// </summary>
     public async Task<ApiResponse<bool>> ReorderAgendaItemsAsync(
-        string eventId,
-        Dictionary<string, int> newOrder)
+        string eventId, Dictionary<string, int> newOrder)
     {
         try
         {
             var rows = await _sheetsService.ReadSheetAsync(_sheetName);
             var dataRows = rows.Skip(1).ToList();
-
             var updates = new Dictionary<int, List<object>>();
 
             for (int i = 0; i < dataRows.Count; i++)
             {
                 var agendaItem = AgendaItemMapper.FromSheetRow(dataRows[i]);
-
                 if (agendaItem.EventId == eventId && newOrder.ContainsKey(agendaItem.Id))
                 {
                     agendaItem.DisplayOrder = newOrder[agendaItem.Id];
                     agendaItem.UpdatedAt = DateTime.UtcNow;
-
-                    var updatedRow = AgendaItemMapper.ToSheetRow(agendaItem);
-                    updates[i + 2] = updatedRow; // +2 because: +1 for header, +1 for 1-based index
+                    updates[i + 2] = AgendaItemMapper.ToSheetRow(agendaItem);
                 }
             }
 
             if (updates.Any())
-            {
                 await _sheetsService.BatchUpdateAsync(_sheetName, updates);
-            }
 
-            return ApiResponse<bool>.SuccessResponse(
-                true,
-                "Agenda items reordered successfully"
-            );
+            InvalidateCache();
+            return ApiResponse<bool>.SuccessResponse(true, "Agenda items reordered successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error reordering agenda items: {ex.Message}",
-                500
-            );
+                $"Error reordering agenda items: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Duplicate agenda item (admin only)
-    /// </summary>
     public async Task<ApiResponse<AgendaItemDto>> DuplicateAgendaItemAsync(string agendaItemId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, agendaItemId);
-
             if (rowIndex == -1)
-            {
-                return ApiResponse<AgendaItemDto>.ErrorResponse(
-                    "Agenda item not found",
-                    404
-                );
-            }
+                return ApiResponse<AgendaItemDto>.ErrorResponse("Agenda item not found", 404);
 
             var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
             var originalItem = AgendaItemMapper.FromSheetRow(row!);
 
-            // Create duplicate with new ID
             var duplicateItem = new AgendaItem
             {
                 Id = Guid.NewGuid().ToString(),
@@ -388,7 +295,7 @@ public class AgendaService : IAgendaService
                 SpeakerIdsJson = originalItem.SpeakerIdsJson,
                 Track = originalItem.Track,
                 DisplayOrder = originalItem.DisplayOrder + 1,
-                IsVisible = false, // Hidden by default
+                IsVisible = false,
                 Capacity = originalItem.Capacity,
                 RequiresRegistration = originalItem.RequiresRegistration,
                 Notes = originalItem.Notes,
@@ -399,32 +306,41 @@ public class AgendaService : IAgendaService
             var success = await _sheetsService.AppendRowAsync(_sheetName, duplicateRow);
 
             if (!success)
-            {
-                return ApiResponse<AgendaItemDto>.ErrorResponse(
-                    "Failed to duplicate agenda item",
-                    500
-                );
-            }
+                return ApiResponse<AgendaItemDto>.ErrorResponse("Failed to duplicate agenda item", 500);
 
-            var dto = MapToDto(duplicateItem);
-
+            InvalidateCache();
             return ApiResponse<AgendaItemDto>.SuccessResponse(
-                dto,
-                "Agenda item duplicated successfully"
-            );
+                MapToDto(duplicateItem), "Agenda item duplicated successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<AgendaItemDto>.ErrorResponse(
-                $"Error duplicating agenda item: {ex.Message}",
-                500
-            );
+                $"Error duplicating agenda item: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Map AgendaItem entity to DTO
-    /// </summary>
+    public async Task<ApiResponse<List<AgendaItemDto>>> GetAllAgendaItemsForAdminAsync(string eventId)
+    {
+        try
+        {
+            var rows = await GetCachedRowsAsync();
+            var items = rows.Skip(1)
+                .Select(r => AgendaItemMapper.FromSheetRow(r.ToList()))
+                .Where(a => a.EventId == eventId)
+                .OrderBy(a => a.DayNumber)
+                .ThenBy(a => a.DisplayOrder)
+                .Select(MapToDto)
+                .ToList();
+
+            return ApiResponse<List<AgendaItemDto>>.SuccessResponse(items, "OK");
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<List<AgendaItemDto>>.ErrorResponse(
+                $"Error retrieving agenda: {ex.Message}", 500);
+        }
+    }
+
     private AgendaItemDto MapToDto(AgendaItem entity)
     {
         return new AgendaItemDto
@@ -449,27 +365,4 @@ public class AgendaService : IAgendaService
             RequiresRegistration = entity.RequiresRegistration
         };
     }
-
-    public async Task<ApiResponse<List<AgendaItemDto>>> GetAllAgendaItemsForAdminAsync(string eventId)
-    {
-        try
-        {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var items = rows.Skip(1)
-                .Select(AgendaItemMapper.FromSheetRow)
-                .Where(a => a.EventId == eventId) 
-                .OrderBy(a => a.DayNumber)
-                .ThenBy(a => a.DisplayOrder)
-                .Select(MapToDto)
-                .ToList();
-
-            return ApiResponse<List<AgendaItemDto>>.SuccessResponse(items, "OK");
-        }
-        catch (Exception ex)
-        {
-            return ApiResponse<List<AgendaItemDto>>.ErrorResponse(
-                $"Error retrieving agenda: {ex.Message}", 500);
-        }
-    }
 }
-

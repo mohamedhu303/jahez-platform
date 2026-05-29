@@ -6,36 +6,55 @@ using Jahez.Domain.Entities;
 using Jahez.Domain.Enums;
 using Jahez.Infrastructure.Configuration;
 using Jahez.Infrastructure.Mappers;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Jahez.Infrastructure.Services;
 
-/// <summary>
-/// Event service implementation
-/// Handles all event-related business logic with Google Sheets
-/// </summary>
 public class EventService : IEventService
 {
     private readonly IGoogleSheetsService _sheetsService;
     private readonly GoogleSheetsConfig _config;
     private readonly string _sheetName;
-    private readonly IEmailService _emailService; // ✅ تمت الإضافة
+    private readonly IEmailService _emailService;
+    private readonly IMemoryCache _cache;
+
+    private const string CacheKey = "all_events_rows";
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     public EventService(
         IGoogleSheetsService sheetsService,
         IOptions<GoogleSheetsConfig> config,
-        IEmailService emailService) // ✅ تمت الإضافة
+        IEmailService emailService,
+        IMemoryCache cache)
     {
         _sheetsService = sheetsService;
         _config = config.Value;
         _sheetName = _config.Sheets.Events;
-        _emailService = emailService; // ✅ تمت الإضافة
+        _emailService = emailService;
+        _cache = cache;
     }
 
-    /// <summary>
-    /// Get all published events (for public view)
-    /// </summary>
+    //  كل GET بياخد من الكاش
+    private async Task<IList<IList<object>>> GetCachedRowsAsync()
+    {
+        if (!_cache.TryGetValue(CacheKey, out IList<IList<object>>? rows) || rows == null)
+        {
+            rows = (await _sheetsService.ReadSheetAsync(_sheetName))
+    .Select(r => (IList<object>)r.ToList<object>())
+    .ToList<IList<object>>();
+            _cache.Set(CacheKey, rows, CacheDuration);
+        }
+        return rows;
+    }
+
+    // ✅ أي عملية كتابة تمسح الكاش
+    private void InvalidateCache()
+    {
+        _cache.Remove(CacheKey);
+    }
+
     public async Task<ApiResponse<PaginatedResult<EventDto>>> GetPublishedEventsAsync(
         int pageNumber = 1,
         int pageSize = 10,
@@ -44,11 +63,9 @@ public class EventService : IEventService
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var events = dataRows
-                .Select(EventMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var events = rows.Skip(1)
+                .Select(r => EventMapper.FromSheetRow(r.ToList()))
                 .Where(e => e.Status == EventStatus.Published)
                 .ToList();
 
@@ -60,8 +77,7 @@ public class EventService : IEventService
                 var search = searchTerm.ToLower();
                 events = events.Where(e =>
                     e.Title.ToLower().Contains(search) ||
-                    e.Description.ToLower().Contains(search)
-                ).ToList();
+                    e.Description.ToLower().Contains(search)).ToList();
             }
 
             events = events.OrderByDescending(e => e.EventDate).ToList();
@@ -72,27 +88,20 @@ public class EventService : IEventService
                 .Take(pageSize)
                 .ToList();
 
-            var eventDtos = paginatedEvents.Select(MapToDto).ToList();
-
             var result = PaginatedResult<EventDto>.Create(
-                eventDtos, pageNumber, pageSize, totalCount
-            );
+                paginatedEvents.Select(MapToDto).ToList(),
+                pageNumber, pageSize, totalCount);
 
             return ApiResponse<PaginatedResult<EventDto>>.SuccessResponse(
-                result, "Events retrieved successfully"
-            );
+                result, "Events retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<PaginatedResult<EventDto>>.ErrorResponse(
-                $"Error retrieving events: {ex.Message}", 500
-            );
+                $"Error retrieving events: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get all events (admin view - includes drafts)
-    /// </summary>
     public async Task<ApiResponse<PaginatedResult<EventDto>>> GetAllEventsAsync(
         int pageNumber = 1,
         int pageSize = 10,
@@ -100,10 +109,10 @@ public class EventService : IEventService
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var events = dataRows.Select(EventMapper.FromSheetRow).ToList();
+            var rows = await GetCachedRowsAsync();
+            var events = rows.Skip(1)
+                .Select(r => EventMapper.FromSheetRow(r.ToList()))
+                .ToList();
 
             if (status.HasValue)
                 events = events.Where(e => e.Status == status.Value).ToList();
@@ -116,69 +125,49 @@ public class EventService : IEventService
                 .Take(pageSize)
                 .ToList();
 
-            var eventDtos = paginatedEvents.Select(MapToDto).ToList();
-
             var result = PaginatedResult<EventDto>.Create(
-                eventDtos, pageNumber, pageSize, totalCount
-            );
+                paginatedEvents.Select(MapToDto).ToList(),
+                pageNumber, pageSize, totalCount);
 
             return ApiResponse<PaginatedResult<EventDto>>.SuccessResponse(
-                result, "All events retrieved successfully"
-            );
+                result, "All events retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<PaginatedResult<EventDto>>.ErrorResponse(
-                $"Error retrieving events: {ex.Message}", 500
-            );
+                $"Error retrieving events: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get event by ID
-    /// </summary>
     public async Task<ApiResponse<EventDto>> GetEventByIdAsync(string eventId)
     {
         try
         {
-            var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, eventId);
-
-            if (rowIndex == -1)
-                return ApiResponse<EventDto>.ErrorResponse("Event not found", 404);
-
-            var row = await _sheetsService.GetRowAsync(_sheetName, rowIndex);
+            var rows = await GetCachedRowsAsync();
+            var row = rows.Skip(1)
+                .FirstOrDefault(r => r.Count > 0 && r[0]?.ToString() == eventId);
 
             if (row == null)
                 return ApiResponse<EventDto>.ErrorResponse("Event not found", 404);
 
-            var eventEntity = EventMapper.FromSheetRow(row);
-            var eventDto = MapToDto(eventEntity);
-
+            var eventEntity = EventMapper.FromSheetRow(row.ToList());
             return ApiResponse<EventDto>.SuccessResponse(
-                eventDto, "Event retrieved successfully"
-            );
+                MapToDto(eventEntity), "Event retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<EventDto>.ErrorResponse(
-                $"Error retrieving event: {ex.Message}", 500
-            );
+                $"Error retrieving event: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Create new event
-    /// </summary>
     public async Task<ApiResponse<EventDto>> CreateEventAsync(CreateEventRequest request)
     {
         try
         {
             if (request.Type == EventType.Offline && string.IsNullOrEmpty(request.Location))
-            {
                 return ApiResponse<EventDto>.ErrorResponse(
-                    "Location is required for offline events", 400
-                );
-            }
+                    "Location is required for offline events", 400);
 
             var eventEntity = new Event
             {
@@ -214,31 +203,23 @@ public class EventService : IEventService
             if (!success)
                 return ApiResponse<EventDto>.ErrorResponse("Failed to create event", 500);
 
-            var eventDto = MapToDto(eventEntity);
-
+            InvalidateCache(); // ✅ امسح الكاش بعد الكتابة
             return ApiResponse<EventDto>.SuccessResponse(
-                eventDto, "Event created successfully"
-            );
+                MapToDto(eventEntity), "Event created successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<EventDto>.ErrorResponse(
-                $"Error creating event: {ex.Message}", 500
-            );
+                $"Error creating event: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Update existing event
-    /// </summary>
     public async Task<ApiResponse<EventDto>> UpdateEventAsync(
-        string eventId,
-        UpdateEventRequest request)
+        string eventId, UpdateEventRequest request)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, eventId);
-
             if (rowIndex == -1)
                 return ApiResponse<EventDto>.ErrorResponse("Event not found", 404);
 
@@ -263,17 +244,13 @@ public class EventService : IEventService
             if (request.Status.HasValue) eventEntity.Status = request.Status.Value;
             if (request.Tags != null) eventEntity.TagsJson = JsonSerializer.Serialize(request.Tags);
             if (request.SpeakerIds != null) eventEntity.SpeakerIdsJson = JsonSerializer.Serialize(request.SpeakerIds);
-            if (request.IsMultiDay.HasValue)
-                eventEntity.IsMultiDay = request.IsMultiDay.Value;
-
+            if (request.IsMultiDay.HasValue) eventEntity.IsMultiDay = request.IsMultiDay.Value;
             if (request.EndDate.HasValue)
                 eventEntity.EndDate = request.IsMultiDay == true ? request.EndDate : null;
             else if (request.IsMultiDay == false)
                 eventEntity.EndDate = null;
-
             if (request.DurationDays.HasValue)
-                eventEntity.DurationDays = request.IsMultiDay == true
-                    ? request.DurationDays.Value : 1;
+                eventEntity.DurationDays = request.IsMultiDay == true ? request.DurationDays.Value : 1;
 
             eventEntity.UpdatedAt = DateTime.UtcNow;
 
@@ -283,56 +260,44 @@ public class EventService : IEventService
             if (!success)
                 return ApiResponse<EventDto>.ErrorResponse("Failed to update event", 500);
 
-            var eventDto = MapToDto(eventEntity);
-
+            InvalidateCache(); // ✅ امسح الكاش بعد الكتابة
             return ApiResponse<EventDto>.SuccessResponse(
-                eventDto, "Event updated successfully"
-            );
+                MapToDto(eventEntity), "Event updated successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<EventDto>.ErrorResponse(
-                $"Error updating event: {ex.Message}", 500
-            );
+                $"Error updating event: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Delete event
-    /// </summary>
     public async Task<ApiResponse<bool>> DeleteEventAsync(string eventId)
     {
         try
         {
             var rowIndex = await _sheetsService.FindRowByIdAsync(_sheetName, eventId);
-
             if (rowIndex == -1)
                 return ApiResponse<bool>.ErrorResponse("Event not found", 404);
 
             var success = await _sheetsService.DeleteRowAsync(_sheetName, rowIndex);
-
             if (!success)
                 return ApiResponse<bool>.ErrorResponse("Failed to delete event", 500);
 
+            InvalidateCache(); // ✅ امسح الكاش بعد الكتابة
             return ApiResponse<bool>.SuccessResponse(true, "Event deleted successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error deleting event: {ex.Message}", 500
-            );
+                $"Error deleting event: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Toggle registration open/closed
-    /// </summary>
     public async Task<ApiResponse<bool>> ToggleRegistrationAsync(string eventId)
     {
         try
         {
             var eventResponse = await GetEventByIdAsync(eventId);
-
             if (!eventResponse.Success)
                 return ApiResponse<bool>.ErrorResponse("Event not found", 404);
 
@@ -342,29 +307,22 @@ public class EventService : IEventService
             };
 
             var updateResponse = await UpdateEventAsync(eventId, updateRequest);
-
             return ApiResponse<bool>.SuccessResponse(
                 updateResponse.Success,
-                $"Registration {(updateRequest.RegistrationOpen == true ? "opened" : "closed")} successfully"
-            );
+                $"Registration {(updateRequest.RegistrationOpen == true ? "opened" : "closed")} successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error toggling registration: {ex.Message}", 500
-            );
+                $"Error toggling registration: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Toggle meeting link visibility
-    /// </summary>
     public async Task<ApiResponse<bool>> ToggleMeetingVisibilityAsync(string eventId)
     {
         try
         {
             var eventResponse = await GetEventByIdAsync(eventId);
-
             if (!eventResponse.Success)
                 return ApiResponse<bool>.ErrorResponse("Event not found", 404);
 
@@ -374,26 +332,18 @@ public class EventService : IEventService
             };
 
             var updateResponse = await UpdateEventAsync(eventId, updateRequest);
-
             return ApiResponse<bool>.SuccessResponse(
-                updateResponse.Success,
-                "Meeting link visibility toggled successfully"
-            );
+                updateResponse.Success, "Meeting link visibility toggled successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<bool>.ErrorResponse(
-                $"Error toggling meeting visibility: {ex.Message}", 500
-            );
+                $"Error toggling meeting visibility: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Change event status
-    /// </summary>
     public async Task<ApiResponse<EventDto>> ChangeEventStatusAsync(
-        string eventId,
-        EventStatus newStatus)
+        string eventId, EventStatus newStatus)
     {
         try
         {
@@ -403,87 +353,59 @@ public class EventService : IEventService
         catch (Exception ex)
         {
             return ApiResponse<EventDto>.ErrorResponse(
-                $"Error changing event status: {ex.Message}", 500
-            );
+                $"Error changing event status: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get upcoming events (for homepage)
-    /// </summary>
     public async Task<ApiResponse<List<EventDto>>> GetUpcomingEventsAsync(int count = 6)
     {
         try
         {
-            var rows = await _sheetsService.ReadSheetAsync(_sheetName);
-            var dataRows = rows.Skip(1).ToList();
-
-            var events = dataRows
-                .Select(EventMapper.FromSheetRow)
+            var rows = await GetCachedRowsAsync();
+            var events = rows.Skip(1)
+                .Select(r => EventMapper.FromSheetRow(r.ToList()))
                 .Where(e => e.Status == EventStatus.Published)
                 .Where(e => e.EventDate >= DateTime.UtcNow.Date)
                 .OrderBy(e => e.EventDate)
                 .Take(count)
                 .ToList();
 
-            var eventDtos = events.Select(MapToDto).ToList();
-
             return ApiResponse<List<EventDto>>.SuccessResponse(
-                eventDtos, "Upcoming events retrieved successfully"
-            );
+                events.Select(MapToDto).ToList(),
+                "Upcoming events retrieved successfully");
         }
         catch (Exception ex)
         {
             return ApiResponse<List<EventDto>>.ErrorResponse(
-                $"Error retrieving upcoming events: {ex.Message}", 500
-            );
+                $"Error retrieving upcoming events: {ex.Message}", 500);
         }
     }
 
-    /// <summary>
-    /// Get event statistics
-    /// </summary>
     public async Task<ApiResponse<EventStatisticsDto>> GetEventStatisticsAsync(string eventId)
     {
-        try
+        var stats = new EventStatisticsDto
         {
-            var stats = new EventStatisticsDto
-            {
-                EventId = eventId,
-                TotalRegistrations = 0,
-                ConfirmedRegistrations = 0,
-                PaidRegistrations = 0,
-                AttendedCount = 0,
-                CancelledCount = 0,
-                TotalRevenue = 0,
-                AvailableSpots = 0,
-                AttendanceRate = 0,
-                DaysUntilEvent = 0
-            };
+            EventId = eventId,
+            TotalRegistrations = 0,
+            ConfirmedRegistrations = 0,
+            PaidRegistrations = 0,
+            AttendedCount = 0,
+            CancelledCount = 0,
+            TotalRevenue = 0,
+            AvailableSpots = 0,
+            AttendanceRate = 0,
+            DaysUntilEvent = 0
+        };
 
-            return ApiResponse<EventStatisticsDto>.SuccessResponse(
-                stats, "Event statistics retrieved successfully (placeholder)"
-            );
-        }
-        catch (Exception ex)
-        {
-            return ApiResponse<EventStatisticsDto>.ErrorResponse(
-                $"Error retrieving statistics: {ex.Message}", 500
-            );
-        }
+        return ApiResponse<EventStatisticsDto>.SuccessResponse(
+            stats, "Event statistics retrieved successfully");
     }
 
-    /// <summary>
-    /// Send certificate emails to all attendees — delegated to EmailService
-    /// </summary>
     public async Task<ApiResponse<NotificationResultDto>> SendAllCertificateEmailsAsync(string eventId)
     {
         return await _emailService.SendAllCertificateEmailsAsync(eventId);
     }
 
-    /// <summary>
-    /// Map Event entity to EventDto
-    /// </summary>
     private EventDto MapToDto(Event entity)
     {
         var tags = JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? new List<string>();

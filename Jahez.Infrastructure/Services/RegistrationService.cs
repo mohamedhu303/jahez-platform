@@ -196,7 +196,7 @@ public class RegistrationService : IRegistrationService
     public async Task<ApiResponse<PaginatedResult<RegistrationDto>>> GetEventRegistrationsAsync(
         string eventId,
         int pageNumber = 1,
-        int pageSize = 20,
+        int pageSize = 10000,
         RegistrationStatus? status = null,
         string? searchTerm = null)
     {
@@ -266,7 +266,7 @@ public class RegistrationService : IRegistrationService
     /// </summary>
     public async Task<ApiResponse<PaginatedResult<RegistrationDto>>> GetAllRegistrationsAsync(
         int pageNumber = 1,
-        int pageSize = 20)
+        int pageSize = 10000)
     {
         try
         {

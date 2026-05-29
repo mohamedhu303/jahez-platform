@@ -93,7 +93,7 @@ public class RegistrationsController : ControllerBase
     public async Task<IActionResult> GetEventRegistrations(
         string eventId,
         [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = 10000,
         [FromQuery] RegistrationStatus? status = null,
         [FromQuery] string? searchTerm = null)
     {
@@ -126,7 +126,7 @@ public class RegistrationsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PaginatedResult<RegistrationDto>>), 200)]
     public async Task<IActionResult> GetAllRegistrations(
         [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 10000)
     {
         _logger.LogInformation("Getting all registrations - Page: {PageNumber}", pageNumber);
 
